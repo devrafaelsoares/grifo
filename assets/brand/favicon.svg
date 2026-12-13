@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="16"
+   height="16"
+   viewBox="0 0 16 16"
+   role="img"
+   aria-label="Grifo"
+   version="1.1"
+   id="svg4"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs4" />
+  <title
+     id="title1">Grifo</title>
+  <rect
+     width="16"
+     height="16"
+     rx="2"
+     fill="#16181C"
+     id="rect1" />
+  <g
+     transform="translate(1.5 1.5) scale(.8125)"
+     id="g4">
+    <path
+       d="M1.50 1.00H10.19A7.5 7.5 0 0 1 13.09 3.00H1.50Z"
+       fill="#F3EFE6"
+       id="path1" />
+    <path
+       d="M1.50 5.00H14.37A7.5 7.5 0 0 1 14.93 7.00H1.50Z"
+       fill="#F3EFE6"
+       id="path2" />
+    <path
+       d="M1.50 9.00H14.93A7.5 7.5 0 0 1 14.37 11.00H1.50Z"
+       fill="#EF7A4A"
+       id="path3" />
+    <path
+       d="M1.50 13.00H13.09A7.5 7.5 0 0 1 10.19 15.00H1.50Z"
+       fill="#F3EFE6"
+       id="path4" />
+  </g>
+</svg>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marca Grifo</title>
+<meta name="description" content="Guia de identidade visual do Grifo: símbolo, assinaturas, cores, tipografia e tom de voz.">
+<link rel="icon" href="../../assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/brand/tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--rd-fundo);
+    color: var(--rd-texto);
+    font: 400 var(--rd-t-texto)/1.6 var(--rd-fonte-texto);
+  }
+  .pagina { max-width: 1120px; margin: 0 auto; padding: 48px 16px 96px; }
+  @media (min-width: 768px) { .pagina { padding: 64px 40px 128px; } }
+
+  /* cabeçalho de jornal */
+  .mancha { border-top: 3px solid var(--rd-texto); padding-top: 5px; }
+  .mancha::before { content: ""; display: block; border-top: 1px solid var(--rd-texto); }
+  .meta {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px;
+    font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave);
+    padding: 12px 0 0;
+  }
+  .abertura { display: grid; gap: 40px; padding: 56px 0 72px; border-bottom: 1px solid var(--rd-linha); }
+  @media (min-width: 900px) { .abertura { grid-template-columns: 1.2fr 1fr; align-items: end; } }
+  .abertura img { width: min(100%, 300px); height: auto; display: block; }
+  h1, h2, h3 { font-family: var(--rd-fonte-titulo); font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  h1 { font-size: var(--rd-t-1); line-height: 1.08; max-width: 14ch; margin-top: 40px; }
+  .lead { font-size: 1.125rem; color: var(--rd-texto-apoio); max-width: 46ch; margin: 0; }
+  .lead em { font-style: normal; color: var(--rd-destaque-texto); font-weight: 500; }
+
+  section { padding: 64px 0; border-bottom: 1px solid var(--rd-linha); }
+  .secao-cab { display: grid; gap: 8px; margin-bottom: 32px; }
+  @media (min-width: 768px) { .secao-cab { grid-template-columns: 96px 1fr; align-items: baseline; } }
+  .num { font: 500 var(--rd-t-legenda)/1 var(--rd-fonte-dados); color: var(--rd-destaque-texto); }
+  h2 { font-size: var(--rd-t-2); line-height: 1.15; }
+  .secao-cab p { grid-column: 2; margin: 8px 0 0; color: var(--rd-texto-apoio); max-width: 60ch; }
+
+  /* pranchas */
+  .grade { display: grid; gap: 16px; }
+  @media (min-width: 768px) { .grade-2 { grid-template-columns: 1fr 1fr; } .grade-3 { grid-template-columns: repeat(3, 1fr); } }
+  figure { margin: 0; }
+  .prancha {
+    display: grid; place-items: center; min-height: 220px; padding: 32px;
+    border: 1px solid var(--rd-linha); border-radius: var(--rd-raio);
+    background: var(--rd-superficie);
+  }
+  .prancha.escura { background: #111317; border-color: #2d3138; }
+  .prancha.papel { background: #f3efe6; border-color: #d8d1c3; }
+  .prancha img { max-width: 100%; height: auto; display: block; }
+  figcaption {
+    display: flex; justify-content: space-between; gap: 16px; padding-top: 10px;
+    font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave);
+  }
+  figcaption a { color: inherit; text-underline-offset: 3px; }
+
+  /* construção */
+  .construcao { display: grid; gap: 32px; }
+  @media (min-width: 768px) { .construcao { grid-template-columns: 320px 1fr; align-items: center; } }
+  .construcao svg { width: 100%; height: auto; max-width: 320px; }
+  ol.regras { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+  ol.regras li { counter-increment: r; display: grid; grid-template-columns: 40px 1fr; padding: 12px 0; border-top: 1px solid var(--rd-linha); }
+  ol.regras li::before { content: counter(r, decimal-leading-zero); font: 500 var(--rd-t-legenda)/1.9 var(--rd-fonte-dados); color: var(--rd-texto-suave); }
+
+  /* cores */
+  .cores { display: grid; gap: 0; border-top: 1px solid var(--rd-linha); }
+  .cor { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--rd-linha); }
+  .amostra { width: 56px; height: 40px; border-radius: var(--rd-raio); border: 1px solid rgb(0 0 0 / .08); }
+  .cor b { font-weight: 500; display: block; }
+  .cor small { color: var(--rd-texto-suave); font-size: var(--rd-t-legenda); }
+  .cor code { font: 400 var(--rd-t-legenda)/1 var(--rd-fonte-dados); color: var(--rd-texto-apoio); text-align: right; }
+  .cor code span { display: block; color: var(--rd-texto-suave); margin-top: 6px; }
+  .copiar {
+    font: inherit; color: inherit; background: none; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--rd-linha); text-underline-offset: 4px;
+    transition: text-decoration-color var(--rd-duracao) var(--rd-curva), color var(--rd-duracao) var(--rd-curva);
+  }
+  .copiar:active { transform: scale(.97); }
+  .copiar:focus-visible { outline: 2px solid var(--rd-link); outline-offset: 2px; }
+  @media (hover: hover) { .copiar:hover { color: var(--rd-texto); text-decoration-color: currentColor; } }
+
+  /* tipografia */
+  .tipo { display: grid; gap: 0; border-top: 1px solid var(--rd-linha); }
+  .tipo > div { display: grid; gap: 8px; padding: 24px 0; border-bottom: 1px solid var(--rd-linha); }
+  @media (min-width: 768px) { .tipo > div { grid-template-columns: 220px 1fr; align-items: baseline; } }
+  .tipo .rot { font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave); }
+  .ex-serif { font: 600 clamp(1.75rem, 1.2rem + 2vw, 2.75rem)/1.1 var(--rd-fonte-titulo); letter-spacing: -0.01em; }
+  .ex-sans { font: 400 1.125rem/1.55 var(--rd-fonte-texto); max-width: 56ch; }
+  .ex-mono { font: 400 0.9375rem/1.5 var(--rd-fonte-dados); }
+  mark { background: none; color: inherit; box-shadow: inset 0 -0.42em 0 color-mix(in srgb, var(--rd-destaque) 28%, transparent); }
+
+  /* aplicação: alerta */
+  .alerta { border-top: 1px solid var(--rd-texto); max-width: 640px; }
+  .alerta header { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave); border-bottom: 1px solid var(--rd-linha); }
+  .alerta .ato { display: grid; grid-template-columns: 4px 1fr; gap: 20px; padding: 24px 0; border-bottom: 1px solid var(--rd-linha); }
+  .alerta .ato::before { content: ""; background: var(--rd-destaque); }
+  .alerta h3 { font-size: var(--rd-t-3); line-height: 1.25; }
+  .alerta p { margin: 8px 0 0; color: var(--rd-texto-apoio); }
+  .alerta .dados { font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave); margin-top: 12px; }
+  .alerta a { color: var(--rd-link); text-underline-offset: 3px; }
+
+  /* tom */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rd-linha); vertical-align: top; }
+  th { font: 400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados); color: var(--rd-texto-suave); }
+  td.nao { color: var(--rd-texto-suave); text-decoration: line-through; text-decoration-color: var(--rd-destaque); }
+
+  footer { padding-top: 32px; font: 400 var(--rd-t-legenda)/1.5 var(--rd-fonte-dados); color: var(--rd-texto-suave); }
+  footer a { color: inherit; text-underline-offset: 3px; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="pagina">
+
+  <div class="mancha">
+    <div class="meta"><span>Grifo · guia de marca</span><span>versão 1 · dezembro de 2026</span></div>
+  </div>
+
+  <header class="abertura">
+    <div>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../../assets/brand/grifo-horizontal-negativo.svg">
+        <img src="../../assets/brand/grifo-horizontal.svg" alt="Grifo" width="300" height="94">
+      </picture>
+      <h1>Seu ato, grifado no Diário Oficial</h1>
+    </div>
+    <p class="lead">O DOU é uma parede de texto. O símbolo são linhas de texto que desenham o D de Diário,
+      com a curva de meio disco de radar, e uma delas está <em>grifada</em> em urucum: o ato que bateu com o interesse de alguém.</p>
+  </header>
+
+  <section aria-labelledby="s1">
+    <div class="secao-cab"><span class="num">01</span><h2 id="s1">Símbolo: a letra D</h2>
+      <p>Grade de 64. Seis linhas de 4 com intervalo de 4. Começam retas na haste do D e terminam no arco de raio 24. A quarta linha é sempre a grifada.</p></div>
+    <div class="construcao">
+      <svg viewBox="-4 -4 72 72" role="img" aria-label="Construção do símbolo sobre a grade">
+        <g stroke="var(--rd-linha)" stroke-width=".25">
+          <path d="M0 0H64M0 8H64M0 16H64M0 24H64M0 32H64M0 40H64M0 48H64M0 56H64M0 64H64M0 0V64M8 0V64M16 0V64M24 0V64M32 0V64M40 0V64M48 0V64M56 0V64M64 0V64"/>
+        </g>
+        <path d="M30 8A24 24 0 0 1 30 56" fill="none" stroke="var(--rd-destaque)" stroke-width=".4" stroke-dasharray="1.2 1.2"/>
+        <path d="M10 6V58" stroke="var(--rd-destaque)" stroke-width=".4" stroke-dasharray="1.2 1.2"/>
+        <circle cx="30" cy="32" r="1.2" fill="var(--rd-destaque)"/>
+        <image href="../../assets/brand/grifo-simbolo.svg" width="64" height="64" opacity=".92"/>
+      </svg>
+      <ol class="regras">
+        <li>O lado direito de cada linha segue o arco exato. As pontas não são arredondadas.</li>
+        <li>Área de proteção: duas linhas do símbolo (1/4 da altura) livres em volta.</li>
+        <li>Mínimo de 24px para o símbolo completo. Abaixo disso, use o favicon de quatro linhas.</li>
+        <li>Nunca gire, espelhe, mude a linha grifada ou grife mais de uma.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2">
+    <div class="secao-cab"><span class="num">02</span><h2 id="s2">Assinaturas</h2>
+      <p>Texto em curvas, sem depender de fonte instalada. Positivo sobre papel, negativo sobre tinta.</p></div>
+    <div class="grade grade-2">
+      <figure><div class="prancha papel"><img src="../../assets/brand/grifo-horizontal.svg" alt="Assinatura horizontal" width="204" height="64"></div>
+        <figcaption><span>horizontal</span><a href="../../assets/brand/grifo-horizontal.svg" download>.svg</a></figcaption></figure>
+      <figure><div class="prancha escura"><img src="../../assets/brand/grifo-horizontal-negativo.svg" alt="Assinatura horizontal negativa" width="204" height="64"></div>
+        <figcaption><span>horizontal · negativo</span><a href="../../assets/brand/grifo-horizontal-negativo.svg" download>.svg</a></figcaption></figure>
+      <figure><div class="prancha papel"><img src="../../assets/brand/grifo-vertical.svg" alt="Assinatura vertical" width="160" height="120"></div>
+        <figcaption><span>vertical</span><a href="../../assets/brand/grifo-vertical.svg" download>.svg</a></figcaption></figure>
+      <figure><div class="prancha papel"><img src="../../assets/brand/grifo-horizontal-mono.svg" alt="Assinatura em uma cor" width="204" height="64"></div>
+        <figcaption><span>uma cor · carimbo, impressão</span><a href="../../assets/brand/grifo-horizontal-mono.svg" download>.svg</a></figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="s3">
+    <div class="secao-cab"><span class="num">03</span><h2 id="s3">Ícones</h2>
+      <p>Favicon e ícone de app sobre fundo tinta, para aparecer em abas claras e escuras.</p></div>
+    <div class="grade grade-3">
+      <figure><div class="prancha papel"><img src="../../assets/brand/app-icon.svg" alt="Ícone de app" width="128" height="128"></div>
+        <figcaption><span>app · 512</span><a href="../../assets/brand/app-icon-512.png" download>.png</a></figcaption></figure>
+      <figure><div class="prancha papel"><span style="display:flex;gap:24px;align-items:end">
+          <img src="../../assets/brand/favicon.svg" alt="Favicon 48px" width="48" height="48">
+          <img src="../../assets/brand/favicon.svg" alt="Favicon 32px" width="32" height="32">
+          <img src="../../assets/brand/favicon.svg" alt="Favicon 16px" width="16" height="16"></span></div>
+        <figcaption><span>favicon · 48 32 16</span><a href="../../assets/brand/favicon.ico" download>.ico</a></figcaption></figure>
+      <figure><div class="prancha escura"><img src="../../assets/brand/grifo-simbolo-negativo.svg" alt="Símbolo negativo" width="96" height="96"></div>
+        <figcaption><span>símbolo · negativo</span><a href="../../assets/brand/grifo-simbolo-negativo.svg" download>.svg</a></figcaption></figure>
+    </div>
+    <figure style="margin-top:16px"><div class="prancha papel" style="padding:0"><img src="../../assets/brand/social-preview.png" alt="Prévia social do repositório" width="1280" height="640"></div>
+      <figcaption><span>prévia social · 1280×640 · GitHub → Settings → Social preview</span><a href="../../assets/brand/social-preview.png" download>.png</a></figcaption></figure>
+  </section>
+
+  <section aria-labelledby="s4">
+    <div class="secao-cab"><span class="num">04</span><h2 id="s4">Cores</h2>
+      <p>Papel-jornal e tinta fazem quase tudo. O urucum marca o que foi encontrado: um uso por tela, no máximo dois.</p></div>
+    <div class="cores" id="cores"></div>
+  </section>
+
+  <section aria-labelledby="s5">
+    <div class="secao-cab"><span class="num">05</span><h2 id="s5">Tipografia</h2>
+      <p>Serifa de jornal nos títulos, sans técnica no texto, mono nos dados. Todas livres (OFL).</p></div>
+    <div class="tipo">
+      <div><span class="rot">Source Serif 4 · 600<br>títulos</span><span class="ex-serif">Portaria sobre geração distribuída</span></div>
+      <div><span class="rot">IBM Plex Sans · 400<br>texto e interface</span><span class="ex-sans">O Grifo lê o Diário Oficial todo dia e avisa quando sai um ato que bate com <mark>licitações de software em universidades federais</mark>.</span></div>
+      <div><span class="rot">IBM Plex Mono · 400<br>dados e metadados</span><span class="ex-mono">seção 3 · 12/12/2026 · pág. 41 · bm25 18.42</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s6">
+    <div class="secao-cab"><span class="num">06</span><h2 id="s6">Na prática</h2>
+      <p>Exemplo de alerta. Fio no lugar de caixa, a barra urucum no lugar de ícone, dados em mono.</p></div>
+    <article class="alerta" aria-label="Exemplo de alerta">
+      <header><span>interesse: licitações de software</span><span>1 ato novo</span></header>
+      <div class="ato">
+        <div>
+          <h3>Aviso de licitação — pregão eletrônico para licença de software de gestão acadêmica</h3>
+          <p>Universidade federal abre pregão para contratar sistema de matrícula e diário de classe, com suporte por 36 meses.</p>
+          <div class="dados">seção 3 · 12/12/2026 · Ministério da Educação · <a href="#s6">ver trecho</a></div>
+        </div>
+      </div>
+    </article>
+    <p style="font:400 var(--rd-t-legenda)/1.4 var(--rd-fonte-dados);color:var(--rd-texto-suave);margin:12px 0 0">ilustração: o ato acima é fictício</p>
+  </section>
+
+  <section aria-labelledby="s7">
+    <div class="secao-cab"><span class="num">07</span><h2 id="s7">Tom de voz</h2>
+      <p>Como um bom revisor: diz o que achou e onde está. Sem exagero e sem pedir desculpa com carinha.</p></div>
+    <table>
+      <thead><tr><th scope="col">assim</th><th scope="col">não assim</th></tr></thead>
+      <tbody>
+        <tr><td>Saiu 1 ato que bate com “licitações de software”.</td><td class="nao">Encontramos oportunidades incríveis para você!</td></tr>
+        <tr><td>Seção 3, 12/12/2026, Ministério da Educação.</td><td class="nao">Confira as novidades do dia.</td></tr>
+        <tr><td>O INLABS não respondeu. Tentamos de novo às 7h.</td><td class="nao">Ops! Algo deu errado.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>Arquivos em <a href="../../assets/brand/">assets/brand/</a> · tokens em <a href="../../assets/brand/tokens.css">tokens.css</a> · regerar com <code>python3 scripts/brand/build_assets.py</code></footer>
+</main>
+
+<script>
+  const cores = [
+    ["Papel-jornal", "#F3EFE6", "fundo", ""],
+    ["Papel-jornal claro", "#FAF8F3", "superfícies", ""],
+    ["Fio", "#D8D1C3", "linhas e bordas", ""],
+    ["Tinta", "#16181C", "texto e símbolo", "15.5:1"],
+    ["Tinta 2", "#45484F", "texto de apoio", "8.0:1"],
+    ["Tinta 3", "#686A71", "legendas", "4.7:1"],
+    ["Urucum", "#C4471B", "a linha grifada · pigmento da terra brasileira", "4.3:1"],
+    ["Urucum texto", "#A63615", "destaque em texto pequeno", "5.8:1"],
+    ["Azulejo", "#1F3B5E", "links · homenagem a Athos Bulcão", "9.9:1"],
+    ["Noite", "#111317", "fundo no modo escuro", ""],
+    ["Urucum noite", "#EF7A4A", "destaque no modo escuro", "6.7:1 na noite"],
+  ];
+  const alvo = document.getElementById("cores");
+  for (const [nome, hex, papel, contraste] of cores) {
+    const linha = document.createElement("div");
+    linha.className = "cor";
+    linha.innerHTML = `<span class="amostra" style="background:${hex}"></span>
+      <span><b>${nome}</b><small>${papel}</small></span>
+      <code><button class="copiar" type="button" aria-label="Copiar ${hex}">${hex}</button>${contraste ? `<span>${contraste}${contraste.includes("noite") ? "" : " no papel"}</span>` : ""}</code>`;
+    alvo.append(linha);
+  }
+  alvo.addEventListener("click", async (e) => {
+    const b = e.target.closest(".copiar");
+    if (!b) return;
+    const hex = b.textContent;
+    try { await navigator.clipboard.writeText(hex); b.textContent = "copiado"; } catch { return; }
+    setTimeout(() => (b.textContent = hex), 1200);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+/* Grifo — tokens da marca. Fonte da verdade das cores: scripts/brand/build_assets.py */
+
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap");
+
+:root {
+  /* Base: papel e tinta */
+  --rd-papel-jornal: #f3efe6;
+  --rd-papel-jornal-claro: #faf8f3;
+  --rd-fio: #d8d1c3;
+  --rd-tinta: #16181c;
+  --rd-tinta-2: #45484f;
+  --rd-tinta-3: #686a71;
+
+  /* Destaque: urucum, só para o que foi encontrado */
+  --rd-urucum: #c4471b;        /* a linha grifada, gráfico, texto ≥ 24px */
+  --rd-urucum-texto: #a63615;  /* destaque em texto pequeno */
+  --rd-azulejo: #1f3b5e;       /* links e ações secundárias */
+
+  /* Papéis */
+  --rd-fundo: var(--rd-papel-jornal);
+  --rd-superficie: var(--rd-papel-jornal-claro);
+  --rd-texto: var(--rd-tinta);
+  --rd-texto-apoio: var(--rd-tinta-2);
+  --rd-texto-suave: var(--rd-tinta-3);
+  --rd-linha: var(--rd-fio);
+  --rd-destaque: var(--rd-urucum);
+  --rd-destaque-texto: var(--rd-urucum-texto);
+  --rd-link: var(--rd-azulejo);
+
+  /* Tipografia */
+  --rd-fonte-titulo: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --rd-fonte-texto: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --rd-fonte-dados: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --rd-t-1: clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);
+  --rd-t-2: clamp(1.625rem, 1.3rem + 1.3vw, 2.25rem);
+  --rd-t-3: 1.375rem;
+  --rd-t-texto: 1rem;
+  --rd-t-legenda: 0.8125rem;
+
+  /* Forma e movimento */
+  --rd-raio: 2px;
+  --rd-fio-largura: 1px;
+  --rd-espaco: 8px;            /* múltiplos: 8, 16, 24, 32, 48, 64, 96 */
+  --rd-curva: cubic-bezier(0.23, 1, 0.32, 1);
+  --rd-duracao: 160ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --rd-fundo: #111317;
+    --rd-superficie: #1a1d22;
+    --rd-texto: #ece6da;
+    --rd-texto-apoio: #a9a59c;
+    --rd-texto-suave: #a9a59c;
+    --rd-linha: #2d3138;
+    --rd-destaque: #ef7a4a;
+    --rd-destaque-texto: #ef7a4a;
+    --rd-link: #9db7d6;
+  }
+}
+
+:root[data-theme="dark"] {
+  --rd-fundo: #111317;
+  --rd-superficie: #1a1d22;
+  --rd-texto: #ece6da;
+  --rd-texto-apoio: #a9a59c;
+  --rd-texto-suave: #a9a59c;
+  --rd-linha: #2d3138;
+  --rd-destaque: #ef7a4a;
+  --rd-destaque-texto: #ef7a4a;
+  --rd-link: #9db7d6;
+}
