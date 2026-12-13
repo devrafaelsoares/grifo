@@ -1,0 +1,75 @@
+from dataclasses import replace
+
+from radar.adapters.postgres.acts import PostgresActs
+from radar.adapters.postgres.chunks import PostgresChunks
+from radar.domain.chunking import Chunk
+from tests.test_postgres_acts import make_act
+
+MODEL = "intfloat/multilingual-e5-small"
+
+
+def vector(x: float) -> list[float]:
+    return [x] + [0.0] * 383
+
+
+def test_acts_without_chunks_are_pending_until_chunked(db):
+    PostgresActs(db).save([make_act("1"), make_act("2")])
+    chunks = PostgresChunks(db)
+
+    pending = chunks.acts_to_chunk(limit=10)
+    chunks.replace(pending[0][0], pending[0][1].content_hash, [Chunk(0, "texto", "ctx")])
+
+    assert [a.inlabs_id for _, a in pending] == ["1", "2"]
+    assert [a.inlabs_id for _, a in chunks.acts_to_chunk(limit=10)] == ["2"]
+
+
+def test_act_whose_content_changed_is_pending_again(db):
+    acts = PostgresActs(db)
+    acts.save([make_act("1")])
+    chunks = PostgresChunks(db)
+    act_id, act = chunks.acts_to_chunk(limit=10)[0]
+    chunks.replace(act_id, act.content_hash, [Chunk(0, "texto", "ctx")])
+
+    acts.save([replace(make_act("1"), body="retificado", content_hash="h2")])
+
+    assert [a.body for _, a in chunks.acts_to_chunk(limit=10)] == ["retificado"]
+
+
+def test_replace_swaps_old_chunks_for_new_ones(db):
+    PostgresActs(db).save([make_act("1")])
+    chunks = PostgresChunks(db)
+    act_id, act = chunks.acts_to_chunk(limit=10)[0]
+    chunks.replace(act_id, act.content_hash, [Chunk(0, "a", "ctx"), Chunk(1, "b", "ctx")])
+
+    chunks.replace(act_id, "h2", [Chunk(0, "novo", "ctx")])
+
+    assert db.execute("SELECT text FROM chunks").fetchall() == [("novo",)]
+
+
+def test_embeddings_fill_pending_chunks(db):
+    PostgresActs(db).save([make_act("1")])
+    chunks = PostgresChunks(db)
+    act_id, act = chunks.acts_to_chunk(limit=10)[0]
+    chunks.replace(act_id, act.content_hash, [Chunk(0, "a", "ctx"), Chunk(1, "b", "ctx")])
+
+    pending = chunks.chunks_to_embed(MODEL, limit=10)
+    chunks.set_embeddings(MODEL, [(pending[0][0], vector(1.0))])
+
+    assert [text for _, text in pending] == ["ctx\n\na", "ctx\n\nb"]
+    assert [text for _, text in chunks.chunks_to_embed(MODEL, limit=10)] == ["ctx\n\nb"]
+    # another model keeps its own vectors: both chunks are still pending for it
+    assert len(chunks.chunks_to_embed("BAAI/bge-m3", limit=10)) == 2
+
+
+def test_each_model_gets_its_own_vector_index(db):
+    chunks = PostgresChunks(db)
+
+    chunks.ensure_vector_index(MODEL, dimensions=384)
+    chunks.ensure_vector_index(MODEL, dimensions=384)  # idempotent
+
+    indexes = db.execute(
+        "SELECT indexdef FROM pg_indexes"
+        " WHERE tablename = 'chunk_embeddings' AND indexdef LIKE '%hnsw%'"
+    ).fetchall()
+    assert len(indexes) == 1
+    assert "halfvec(384)" in indexes[0][0]
