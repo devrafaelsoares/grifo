@@ -1,0 +1,18 @@
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    inlabs_email: str = ""
+    inlabs_password: SecretStr = SecretStr("")
+    data_dir: Path = Path("data")
+    database_url: str = "postgresql://radar:radar@127.0.0.1:5440/radar"
+    # Small model for a busy CPU; on a GPU machine use BAAI/bge-m3.
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_device: str = "auto"  # auto picks cuda when there is a GPU
+    embedding_threads: int = 8  # 0 = torch default (all cores); fewer is faster on a shared CPU
+    embedding_batch: int = 16

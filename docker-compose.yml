@@ -1,0 +1,21 @@
+services:
+  db:
+    # Postgres 19 + pg_search (BM25) + pgvector. Tag fixada: a sintaxe do pg_search muda entre versões.
+    image: paradedb/paradedb:0.28.0-pg19
+    environment:
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-radar}
+      POSTGRES_DB: radar
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5440}:5432"
+    volumes:
+      - radar-pg:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  radar-pg:
