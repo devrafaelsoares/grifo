@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(deps)"
+      prefix-development: "build(deps-dev)"
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci(deps)"
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
+
+  # ParadeDB image in docker-compose.yml (also pinned in .github/workflows/ci.yml).
+  # The tag stays pinned on purpose: pg_search's SQL syntax changes between versions, so each
+  # bump arrives as its own PR and must pass the BM25 tests before merging; review the
+  # ParadeDB changelog and update the CI service image in the same PR.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "build(docker)"
