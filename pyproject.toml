@@ -3,6 +3,8 @@ name = "radar-dou"
 version = "0.1.0"
 description = "Alertas do Diário Oficial da União a partir de interesses escritos em linguagem natural"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "httpx>=0.28",
     "lxml>=5.3",

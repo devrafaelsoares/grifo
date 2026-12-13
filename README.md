@@ -124,3 +124,7 @@ e riscos em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 
 Os dados vêm do [INLABS](https://inlabs.in.gov.br), o canal oficial da Imprensa Nacional para
 download do DOU em XML, que exige cadastro gratuito. O site in.gov.br não é raspado.
+
+## Licença
+
+[MIT](LICENSE).
