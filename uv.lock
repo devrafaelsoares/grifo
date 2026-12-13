@@ -1230,7 +1230,7 @@ wheels = [
 ]
 
 [[package]]
-name = "radar-dou"
+name = "grifo"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from radar.domain.act import Act
+from grifo.domain.act import Act
 
 
 @dataclass(frozen=True)

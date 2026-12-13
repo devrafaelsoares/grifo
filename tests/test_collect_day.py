@@ -1,7 +1,7 @@
 from datetime import date
 
-from radar.domain.section import Section
-from radar.use_cases.collect_day import collect_day
+from grifo.domain.section import Section
+from grifo.use_cases.collect_day import collect_day
 
 DAY = date(2026, 12, 11)
 

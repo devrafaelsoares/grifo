@@ -1,11 +1,16 @@
-<h1 align="center">Radar DOU</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/grifo-horizontal-negativo.svg">
+    <img src="assets/brand/grifo-horizontal.svg" alt="Grifo" width="204">
+  </picture>
+</h1>
 
 <p align="center">
   Coleta e indexa o Diário Oficial da União para busca por interesse, construído com Python 3.12 e Postgres 19 (ParadeDB).
 </p>
 
 <p align="center">
-  <a href="https://github.com/devrafaelsoares/radar-dou/actions/workflows/ci.yml"><img src="https://github.com/devrafaelsoares/radar-dou/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/devrafaelsoares/grifo/actions/workflows/ci.yml"><img src="https://github.com/devrafaelsoares/grifo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
   <img src="https://img.shields.io/badge/PostgreSQL-19-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 19">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="Licença MIT"></a>
@@ -16,6 +21,7 @@
   <a href="#comandos">Comandos</a> ·
   <a href="docs/indexing.md">Indexação</a> ·
   <a href="docs/architecture.md">Arquitetura</a> ·
+  <a href="docs/brand/README.md">Marca</a> ·
   <a href="CONTRIBUTING.md">Contribuir</a>
 </p>
 
@@ -23,7 +29,7 @@
 
 ## Visão geral
 
-O Radar DOU baixa todo dia o Diário Oficial da União do INLABS, guarda cada ato num Postgres e
+O Grifo baixa todo dia o Diário Oficial da União do INLABS, guarda cada ato num Postgres e
 fatia os atos em trechos com índice textual (BM25) e vetorial (embeddings gerados localmente).
 Hoje o projeto coleta, carrega e indexa; a busca e os alertas estão no roteiro.
 
@@ -54,8 +60,8 @@ Requisitos: Docker, [uv](https://docs.astral.sh/uv/) e uma conta gratuita no
 [INLABS](https://inlabs.in.gov.br).
 
 ```bash
-git clone https://github.com/devrafaelsoares/radar-dou.git
-cd radar-dou
+git clone https://github.com/devrafaelsoares/grifo.git
+cd grifo
 docker compose up -d   # Postgres 19 + pg_search + pgvector (ParadeDB) em 127.0.0.1:5440
 uv sync                # Python 3.12 e dependências, com PyTorch só para CPU
 cp .env.example .env   # preencha INLABS_EMAIL e INLABS_PASSWORD
@@ -64,21 +70,21 @@ cp .env.example .env   # preencha INLABS_EMAIL e INLABS_PASSWORD
 Baixe e carregue o DOU de ontem. O comando mostra uma linha por seção e o total de atos novos:
 
 ```bash
-uv run radar collect --day yesterday
+uv run grifo collect --day yesterday
 ```
 
 Fatie e gere os embeddings dos 1000 trechos mais recentes. Na primeira vez, o modelo
 (cerca de 470 MB) é baixado do Hugging Face:
 
 ```bash
-uv run radar index --max-chunks 1000
+uv run grifo index --max-chunks 1000
 ```
 
 Confira o resultado no banco:
 
 ```bash
-docker compose exec db psql -U radar -d radar -c "SELECT section, count(*) FROM acts GROUP BY section"
-docker compose exec db psql -U radar -d radar -c "SELECT model, count(*) FROM chunk_embeddings GROUP BY model"
+docker compose exec db psql -U grifo -d grifo -c "SELECT section, count(*) FROM acts GROUP BY section"
+docker compose exec db psql -U grifo -d grifo -c "SELECT model, count(*) FROM chunk_embeddings GROUP BY model"
 ```
 
 > [!NOTE]
@@ -90,9 +96,9 @@ docker compose exec db psql -U radar -d radar -c "SELECT model, count(*) FROM ch
 
 ```mermaid
 flowchart LR
-    I[INLABS<br/>ZIPs do dia] -->|radar collect| Z[(data/zips)]
+    I[INLABS<br/>ZIPs do dia] -->|grifo collect| Z[(data/zips)]
     Z -->|parser XML| A[(acts)]
-    A -->|radar index| F[Fatiador estrutural]
+    A -->|grifo index| F[Fatiador estrutural]
     F --> CM[Cabeçalho de metadados]
     CM --> E[Embedding local<br/>multilingual-e5-small]
     CM --> B[Índice BM25 pg_search<br/>stemmer português]
@@ -100,10 +106,10 @@ flowchart LR
     B --> DB
 ```
 
-1. **Coleta** (`radar collect`): entra no INLABS com a sua conta, baixa os ZIPs de cada seção para
+1. **Coleta** (`grifo collect`): entra no INLABS com a sua conta, baixa os ZIPs de cada seção para
    `data/zips/AAAA-MM-DD/` e já carrega os atos no banco.
-2. **Carga** (`radar load`): lê os XML dos ZIPs já baixados e grava cada ato em `acts`.
-3. **Indexação** (`radar index`): fatia os atos novos ou alterados, prefixa cada trecho com o
+2. **Carga** (`grifo load`): lê os XML dos ZIPs já baixados e grava cada ato em `acts`.
+3. **Indexação** (`grifo index`): fatia os atos novos ou alterados, prefixa cada trecho com o
    cabeçalho de metadados e gera os embeddings, dos dias mais recentes para os mais antigos.
 
 O passo a passo do fatiamento e dos índices está em [Indexação dos atos](docs/indexing.md).
@@ -112,12 +118,12 @@ O passo a passo do fatiamento e dos índices está em [Indexação dos atos](doc
 
 | Comando | O que faz | Opções |
 | --- | --- | --- |
-| `radar collect` | Baixa os ZIPs do dia no INLABS e carrega os atos | `--day` (`today`, `yesterday` ou `AAAA-MM-DD`; padrão `today`), `--section` (repetível: `DO1`, `DO2`, `DO3`, `DO1E`, `DO2E`, `DO3E`; padrão todas) |
-| `radar load` | Carrega no banco os atos dos ZIPs já baixados | `--day` (padrão: todos os dias em `data/zips/`) |
-| `radar index` | Fatia os atos pendentes e gera os embeddings | `--max-chunks` (para depois de N trechos; padrão todos) |
+| `grifo collect` | Baixa os ZIPs do dia no INLABS e carrega os atos | `--day` (`today`, `yesterday` ou `AAAA-MM-DD`; padrão `today`), `--section` (repetível: `DO1`, `DO2`, `DO3`, `DO1E`, `DO2E`, `DO3E`; padrão todas) |
+| `grifo load` | Carrega no banco os atos dos ZIPs já baixados | `--day` (padrão: todos os dias em `data/zips/`) |
+| `grifo index` | Fatia os atos pendentes e gera os embeddings | `--max-chunks` (para depois de N trechos; padrão todos) |
 
 As datas seguem o horário de Brasília. Todos os comandos podem rodar de novo sem duplicar dados, e
-`uv run radar --help` lista as opções.
+`uv run grifo --help` lista as opções.
 
 A primeira indexação de um acervo grande leva horas. Para rodar desacoplada do terminal:
 
@@ -134,8 +140,8 @@ Variáveis lidas do `.env` ou do ambiente; o ambiente tem precedência.
 | Variável | Padrão | Para que serve |
 | --- | --- | --- |
 | `INLABS_EMAIL` / `INLABS_PASSWORD` | vazio | Conta do INLABS (obrigatória para `collect`) |
-| `DATABASE_URL` | `postgresql://radar:radar@127.0.0.1:5440/radar` | Conexão com o Postgres |
-| `POSTGRES_PASSWORD` / `POSTGRES_PORT` | `radar` / `5440` | Usadas só pelo `docker-compose.yml` |
+| `DATABASE_URL` | `postgresql://grifo:grifo@127.0.0.1:5440/grifo` | Conexão com o Postgres |
+| `POSTGRES_PASSWORD` / `POSTGRES_PORT` | `grifo` / `5440` | Usadas só pelo `docker-compose.yml` |
 | `DATA_DIR` | `data` | Onde ficam os ZIPs baixados |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-small` | Modelo do sentence-transformers |
 | `EMBEDDING_DEVICE` | `auto` | `auto` usa CUDA se houver GPU; ou `cpu`, `cuda` |
@@ -151,29 +157,29 @@ serão usadas nas fases seguintes.
 > modelo maior como `BAAI/bge-m3`, instale um PyTorch com CUDA.
 
 > [!WARNING]
-> A senha `radar` do banco é só para desenvolvimento. O Compose expõe o Postgres apenas em
+> A senha `grifo` do banco é só para desenvolvimento. O Compose expõe o Postgres apenas em
 > `127.0.0.1`; fora da sua máquina, troque `POSTGRES_PASSWORD` e `DATABASE_URL`.
 
 ## Arquitetura
 
 | Pacote | Responsabilidade |
 | --- | --- |
-| `radar.domain` | `Act`, `Section` e o fatiamento dos atos, sem dependências externas |
-| `radar.ports` | Interfaces: fonte do DOU, repositório de atos, indexação |
-| `radar.use_cases` | `collect_day`, `store_zips`, `index_pending` |
-| `radar.adapters.inlabs` | Cliente HTTP e parser do XML |
-| `radar.adapters.postgres` | Repositórios e migrações SQL |
-| `radar.adapters.embeddings` | sentence-transformers local |
-| `radar.cli` | Comando `radar` (Typer) |
+| `grifo.domain` | `Act`, `Section` e o fatiamento dos atos, sem dependências externas |
+| `grifo.ports` | Interfaces: fonte do DOU, repositório de atos, indexação |
+| `grifo.use_cases` | `collect_day`, `store_zips`, `index_pending` |
+| `grifo.adapters.inlabs` | Cliente HTTP e parser do XML |
+| `grifo.adapters.postgres` | Repositórios e migrações SQL |
+| `grifo.adapters.embeddings` | sentence-transformers local |
+| `grifo.cli` | Comando `grifo` (Typer) |
 
-Os ZIPs ficam em disco e são a fonte da carga: se o banco for perdido, `radar load` reconstrói a
+Os ZIPs ficam em disco e são a fonte da carga: se o banco for perdido, `grifo load` reconstrói a
 tabela `acts`. Componentes, modelo de dados e o que acontece quando cada parte cai estão em
 [Arquitetura](docs/architecture.md).
 
 ## Desenvolvimento
 
 ```bash
-docker compose exec db psql -U radar -d radar -c "CREATE DATABASE radar_test"  # uma vez
+docker compose exec db psql -U grifo -d grifo -c "CREATE DATABASE grifo_test"  # uma vez
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest -q                  # suíte completa
@@ -181,7 +187,7 @@ uv run pytest -q -m "not model"   # sem baixar o modelo de embeddings (~470 MB),
 ```
 
 Os testes de banco usam `TEST_DATABASE_URL` (padrão
-`postgresql://radar:radar@127.0.0.1:5440/radar_test`) e são pulados quando o Postgres não está no
+`postgresql://grifo:grifo@127.0.0.1:5440/grifo_test`) e são pulados quando o Postgres não está no
 ar. O CI roda lint, mypy e testes em todo push na `main` e em todo pull request.
 
 ## Roadmap

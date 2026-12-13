@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
-from radar.domain.chunking import split_act
-from radar.ports.indexing import ChunkRepository, Embedder
+from grifo.domain.chunking import split_act
+from grifo.ports.indexing import ChunkRepository, Embedder
 
 
 def index_pending(

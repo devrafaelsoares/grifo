@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     inlabs_email: str = ""
     inlabs_password: SecretStr = SecretStr("")
     data_dir: Path = Path("data")
-    database_url: str = "postgresql://radar:radar@127.0.0.1:5440/radar"
+    database_url: str = "postgresql://grifo:grifo@127.0.0.1:5440/grifo"
     # Small model for a busy CPU; on a GPU machine use BAAI/bge-m3.
     embedding_model: str = "intfloat/multilingual-e5-small"
     embedding_device: str = "auto"  # auto picks cuda when there is a GPU

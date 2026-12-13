@@ -11,11 +11,11 @@ de um pull request e como o código é organizado.
 ## Ambiente
 
 Requisitos: Docker e [uv](https://docs.astral.sh/uv/). Uma conta no
-[INLABS](https://inlabs.in.gov.br) só é necessária para `radar collect`.
+[INLABS](https://inlabs.in.gov.br) só é necessária para `grifo collect`.
 
 ```bash
-git clone https://github.com/devrafaelsoares/radar-dou.git
-cd radar-dou
+git clone https://github.com/devrafaelsoares/grifo.git
+cd grifo
 docker compose up -d
 uv sync
 cp .env.example .env
@@ -29,14 +29,14 @@ dependências e o PyTorch só para CPU.
 Crie uma vez o banco de testes e rode as mesmas verificações do CI:
 
 ```bash
-docker compose exec db psql -U radar -d radar -c "CREATE DATABASE radar_test"
+docker compose exec db psql -U grifo -d grifo -c "CREATE DATABASE grifo_test"
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run pytest -q -m "not model"
 ```
 
 - Os testes de banco usam `TEST_DATABASE_URL` (padrão
-  `postgresql://radar:radar@127.0.0.1:5440/radar_test`), apagam o schema `public` a cada teste e
+  `postgresql://grifo:grifo@127.0.0.1:5440/grifo_test`), apagam o schema `public` a cada teste e
   são pulados quando o Postgres não está no ar.
 - Os testes marcados com `model` baixam o modelo de embeddings (cerca de 470 MB). Rode
   `uv run pytest -q` para incluí-los.
@@ -73,11 +73,11 @@ Exemplo do histórico: `feat(indexing): split acts into chunks with BM25 and loc
 - **Ports & Adapters.** `domain/` e `use_cases/` não importam httpx, psycopg nem torch. Uma
   dependência externa nova entra como protocolo em `ports/` e implementação em `adapters/<tecnologia>/`.
 - **SQL direto, sem ORM.** Mudança de schema é um arquivo novo numerado em
-  `src/radar/adapters/postgres/migrations/` (`003_...sql`). Nunca edite uma migração já aplicada.
+  `src/grifo/adapters/postgres/migrations/` (`003_...sql`). Nunca edite uma migração já aplicada.
 - **Comandos repetíveis.** `collect`, `load` e `index` podem rodar de novo sem duplicar nada. Uma
   mudança na carga precisa manter isso (o `content_hash` detecta retificações).
 - **Configuração em `Settings`.** Valor que muda entre máquinas vira campo em
-  `src/radar/config.py` e linha na tabela de configuração do README; o resto é constante no
+  `src/grifo/config.py` e linha na tabela de configuração do README; o resto é constante no
   código.
 - **Nomes em inglês, textos em português.** Pastas, arquivos e identificadores ficam em inglês; a
   documentação fica em português.

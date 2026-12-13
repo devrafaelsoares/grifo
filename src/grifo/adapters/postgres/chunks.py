@@ -4,9 +4,9 @@ from collections.abc import Sequence
 import psycopg
 from psycopg import sql
 
-from radar.adapters.postgres.acts import COLUMNS
-from radar.domain.act import Act
-from radar.domain.chunking import Chunk
+from grifo.adapters.postgres.acts import COLUMNS
+from grifo.domain.act import Act
+from grifo.domain.chunking import Chunk
 
 _act_cols = sql.SQL(", ").join(sql.Identifier("a", c) for c in COLUMNS)
 

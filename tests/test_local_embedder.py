@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from radar.adapters.embeddings.local import LocalEmbedder
+from grifo.adapters.embeddings.local import LocalEmbedder
 
 pytestmark = pytest.mark.model
 

@@ -1,8 +1,8 @@
 from dataclasses import replace
 from datetime import date
 
-from radar.domain.act import Act
-from radar.domain.chunking import metadata_header, split_act
+from grifo.domain.act import Act
+from grifo.domain.chunking import metadata_header, split_act
 
 ACT = Act(
     inlabs_id="1",

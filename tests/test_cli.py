@@ -6,7 +6,7 @@ import pytest
 import typer
 from typer.testing import CliRunner
 
-from radar.cli import app, parse_day
+from grifo.cli import app, parse_day
 
 
 def test_parse_day_uses_brasilia_time():

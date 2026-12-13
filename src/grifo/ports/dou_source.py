@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Protocol
 
-from radar.domain.section import Section
+from grifo.domain.section import Section
 
 
 class DouSource(Protocol):

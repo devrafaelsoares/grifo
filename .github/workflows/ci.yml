@@ -19,19 +19,19 @@ jobs:
     timeout-minutes: 20
     env:
       UV_PYTHON: "3.12"
-      TEST_DATABASE_URL: postgresql://radar:radar@127.0.0.1:5440/radar_test
+      TEST_DATABASE_URL: postgresql://grifo:grifo@127.0.0.1:5440/grifo_test
     services:
       db:
         # Same image as docker-compose.yml: pg_search syntax changes between versions.
         image: paradedb/paradedb:0.28.0-pg19
         env:
-          POSTGRES_USER: radar
-          POSTGRES_PASSWORD: radar
-          POSTGRES_DB: radar
+          POSTGRES_USER: grifo
+          POSTGRES_PASSWORD: grifo
+          POSTGRES_DB: grifo
         ports:
           - 5440:5432
         options: >-
-          --health-cmd "pg_isready -U radar -d radar"
+          --health-cmd "pg_isready -U grifo -d grifo"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
@@ -56,7 +56,7 @@ jobs:
         run: uv run mypy
 
       - name: Create test database
-        run: PGPASSWORD=radar psql -h 127.0.0.1 -p 5440 -U radar -d radar -c "CREATE DATABASE radar_test"
+        run: PGPASSWORD=grifo psql -h 127.0.0.1 -p 5440 -U grifo -d grifo -c "CREATE DATABASE grifo_test"
 
       # Tests marked `model` download the embedding model (~470 MB) and run locally only.
       - name: Pytest

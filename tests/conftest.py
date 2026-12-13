@@ -3,10 +3,10 @@ import os
 import psycopg
 import pytest
 
-from radar.adapters.postgres.db import migrate
+from grifo.adapters.postgres.db import migrate
 
 TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql://radar:radar@127.0.0.1:5440/radar_test"
+    "TEST_DATABASE_URL", "postgresql://grifo:grifo@127.0.0.1:5440/grifo_test"
 )
 
 

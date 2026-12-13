@@ -1,5 +1,5 @@
-from radar.ports.act_repository import SaveResult
-from radar.use_cases.store_zips import store_zips
+from grifo.ports.act_repository import SaveResult
+from grifo.use_cases.store_zips import store_zips
 
 
 class FakeRepository:

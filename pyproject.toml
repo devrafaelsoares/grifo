@@ -1,5 +1,5 @@
 [project]
-name = "radar-dou"
+name = "grifo"
 version = "0.1.0"
 description = "Alertas do Diário Oficial da União a partir de interesses escritos em linguagem natural"
 requires-python = ">=3.12"
@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-radar = "radar.cli:app"
+grifo = "grifo.cli:app"
 
 [dependency-groups]
 dev = [
@@ -31,7 +31,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/radar"]
+packages = ["src/grifo"]
 
 [tool.ruff]
 line-length = 100

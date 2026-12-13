@@ -1,8 +1,8 @@
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
-from radar.domain.act import Act
-from radar.ports.act_repository import ActRepository, SaveResult
+from grifo.domain.act import Act
+from grifo.ports.act_repository import ActRepository, SaveResult
 
 
 def store_zips(

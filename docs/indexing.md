@@ -5,14 +5,14 @@ leem no máximo 512 tokens. Cortar o ato em pedaços resolve o tamanho, mas cria
 trecho como "Art. 3º Fica revogada a Portaria nº 12" não diz de que órgão, de que ato nem de que
 dia ele veio, e a busca deixa de achá-lo por esses termos.
 
-**Cada trecho carrega o contexto do seu ato.** Antes de indexar, o Radar prefixa todo trecho com
+**Cada trecho carrega o contexto do seu ato.** Antes de indexar, o Grifo prefixa todo trecho com
 um cabeçalho montado a partir dos campos do XML. O cabeçalho entra tanto no índice BM25 quanto no
 texto que vira vetor. É o primeiro passo da técnica de Contextual Retrieval; o contexto gerado por
 LLM para atos longos ainda está no roteiro ([plano](IMPLEMENTATION_PLAN.md)).
 
 ## Fluxo
 
-`radar index` executa `index_pending`, que tem duas fases.
+`grifo index` executa `index_pending`, que tem duas fases.
 
 1. **Seleção.** Busca, em lotes de 500, os atos sem trechos ou cujos trechos foram feitos a partir
    de outra versão (`chunks.act_hash` diferente de `acts.content_hash`). Os dias mais recentes vêm
@@ -40,7 +40,7 @@ LLM para atos longos ainda está no roteiro ([plano](IMPLEMENTATION_PLAN.md)).
 
 ### Cabeçalho
 
-Formato, de `metadata_header` em `src/radar/domain/chunking.py`:
+Formato, de `metadata_header` em `src/grifo/domain/chunking.py`:
 
 ```text
 <tipo> — <órgão> — DOU <seção> de <dd/mm/aaaa>. <título>. Ementa: <ementa>
@@ -65,7 +65,7 @@ Os testes ficam em `tests/test_chunking.py` e `tests/test_postgres_chunks.py`.
 | Índice | Sobre | Detalhe |
 | --- | --- | --- |
 | `chunks_bm25` (`pg_search`) | `context` e `text`, com `stemmer=portuguese` e `ascii_folding=true`; `day`; `section`, `root_organ` e `act_type` como literais | Busca textual e filtros no mesmo índice. |
-| `chunk_embeddings_hnsw_<hash>` | `embedding::halfvec(N)` com `halfvec_cosine_ops`, parcial em `model = '<modelo>'` | Um por modelo, criado por `radar index` com a dimensão do modelo. |
+| `chunk_embeddings_hnsw_<hash>` | `embedding::halfvec(N)` com `halfvec_cosine_ops`, parcial em `model = '<modelo>'` | Um por modelo, criado por `grifo index` com a dimensão do modelo. |
 | `chunks_day`, `chunks_newest` | `day` e `(day DESC, id)` | Ordem de processamento e filtros por data. |
 
 O texto que vira vetor é `context`, uma linha em branco e `text`. Para modelos
@@ -86,10 +86,10 @@ trechos por segundo; o `BAAI/bge-m3` fez 0,13 por segundo, lento demais para o a
 
 ## Operação
 
-1. Rode `radar index --max-chunks 1000` para indexar os dias recentes primeiro.
+1. Rode `grifo index --max-chunks 1000` para indexar os dias recentes primeiro.
 2. Para o acervo inteiro, use `scripts/index-background.sh`, que retoma sozinho depois de erro ou
    reinício.
-3. Para trocar de modelo, mude `EMBEDDING_MODEL` e rode `radar index` de novo: todos os trechos
+3. Para trocar de modelo, mude `EMBEDDING_MODEL` e rode `grifo index` de novo: todos os trechos
    ficam pendentes para o novo modelo, e os vetores do anterior continuam na tabela.
 
 ## Limitações conhecidas

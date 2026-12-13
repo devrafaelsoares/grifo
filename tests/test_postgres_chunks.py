@@ -1,8 +1,8 @@
 from dataclasses import replace
 
-from radar.adapters.postgres.acts import PostgresActs
-from radar.adapters.postgres.chunks import PostgresChunks
-from radar.domain.chunking import Chunk
+from grifo.adapters.postgres.acts import PostgresActs
+from grifo.adapters.postgres.chunks import PostgresChunks
+from grifo.domain.chunking import Chunk
 from tests.test_postgres_acts import make_act
 
 MODEL = "intfloat/multilingual-e5-small"

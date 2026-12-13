@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from radar.domain.act import Act
-from radar.domain.chunking import Chunk
+from grifo.domain.act import Act
+from grifo.domain.chunking import Chunk
 
 
 class ChunkRepository(Protocol):

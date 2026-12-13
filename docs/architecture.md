@@ -1,6 +1,6 @@
 # Arquitetura
 
-O Radar DOU é um único processo de linha de comando (`radar`) que conversa com três coisas: o
+O Grifo é um único processo de linha de comando (`grifo`) que conversa com três coisas: o
 INLABS, de onde baixa os ZIPs do dia; o disco, onde guarda esses ZIPs; e um Postgres com
 `pg_search` e `pgvector`, onde ficam os atos, os trechos e os vetores. O modelo de embeddings roda
 dentro do próprio processo, na CPU da máquina (ou na GPU, com um PyTorch com CUDA). Não há
@@ -12,7 +12,7 @@ servidor HTTP nem fila.
 flowchart LR
     I[INLABS<br/>inlabs.in.gov.br] -->|ZIPs por seção, HTTPS| C
     subgraph host[Máquina local]
-        C[CLI radar<br/>Python 3.12] -->|ZIPs| Z[(data/zips/AAAA-MM-DD)]
+        C[CLI grifo<br/>Python 3.12] -->|ZIPs| Z[(data/zips/AAAA-MM-DD)]
         Z -->|XML| C
         C <-->|embeddings| M[sentence-transformers<br/>multilingual-e5-small]
     end
@@ -25,12 +25,12 @@ flowchart LR
 
 | Componente | Responsabilidade | O que acontece se cair |
 | --- | --- | --- |
-| INLABS | Fonte oficial dos XML do DOU, com login | Cada requisição tenta 4 vezes, com espera de 1, 2 e 4 s. Se uma seção falhar, as outras continuam e `radar collect` sai com código 1. Falha de login para o dia inteiro. |
-| `data/zips/` | Cópia local dos ZIPs, um por seção e dia | É a fonte da carga: `radar load` reconstrói a tabela `acts` a partir dela. |
-| Postgres (ParadeDB) | Atos, trechos, índice BM25 e índices HNSW | `collect` baixa os ZIPs mas não carrega; `load` e `index` falham. Rode `radar load` depois para recuperar. |
-| Modelo de embeddings | Gera um vetor por trecho | Sem rede e sem cache local do modelo, `radar index` falha antes de começar. |
+| INLABS | Fonte oficial dos XML do DOU, com login | Cada requisição tenta 4 vezes, com espera de 1, 2 e 4 s. Se uma seção falhar, as outras continuam e `grifo collect` sai com código 1. Falha de login para o dia inteiro. |
+| `data/zips/` | Cópia local dos ZIPs, um por seção e dia | É a fonte da carga: `grifo load` reconstrói a tabela `acts` a partir dela. |
+| Postgres (ParadeDB) | Atos, trechos, índice BM25 e índices HNSW | `collect` baixa os ZIPs mas não carrega; `load` e `index` falham. Rode `grifo load` depois para recuperar. |
+| Modelo de embeddings | Gera um vetor por trecho | Sem rede e sem cache local do modelo, `grifo index` falha antes de começar. |
 
-`scripts/index-background.sh` roda `radar index` desacoplado do terminal, com `nice -n 10`, e
+`scripts/index-background.sh` roda `grifo index` desacoplado do terminal, com `nice -n 10`, e
 repete a cada 60 s depois de um erro. Como a indexação só pega o que falta, recomeçar não refaz
 trabalho.
 
@@ -41,21 +41,21 @@ o modelo de embeddings ficam só em `adapters/`.
 
 | Pacote | Responsabilidade |
 | --- | --- |
-| `radar.domain` | `Act`, `Section` e o fatiamento (`split_act`, `metadata_header`). Sem dependências externas. |
-| `radar.ports` | Protocolos `DouSource`, `ActRepository`, `ChunkRepository` e `Embedder`. |
-| `radar.use_cases` | `collect_day` (baixa e grava ZIPs), `store_zips` (carrega atos), `index_pending` (fatia e gera embeddings). |
-| `radar.adapters.inlabs` | `InlabsClient` (login, download, novas tentativas) e `parse_zip` (XML para `Act`). |
-| `radar.adapters.postgres` | `PostgresActs`, `PostgresChunks`, conexão e migrações SQL numeradas. |
-| `radar.adapters.embeddings` | `LocalEmbedder` sobre sentence-transformers. |
-| `radar.cli` | Comandos `collect`, `load` e `index` (Typer). Monta os adaptadores e chama os casos de uso. |
-| `radar.config` | `Settings` (pydantic-settings), lido do `.env` ou do ambiente. |
+| `grifo.domain` | `Act`, `Section` e o fatiamento (`split_act`, `metadata_header`). Sem dependências externas. |
+| `grifo.ports` | Protocolos `DouSource`, `ActRepository`, `ChunkRepository` e `Embedder`. |
+| `grifo.use_cases` | `collect_day` (baixa e grava ZIPs), `store_zips` (carrega atos), `index_pending` (fatia e gera embeddings). |
+| `grifo.adapters.inlabs` | `InlabsClient` (login, download, novas tentativas) e `parse_zip` (XML para `Act`). |
+| `grifo.adapters.postgres` | `PostgresActs`, `PostgresChunks`, conexão e migrações SQL numeradas. |
+| `grifo.adapters.embeddings` | `LocalEmbedder` sobre sentence-transformers. |
+| `grifo.cli` | Comandos `collect`, `load` e `index` (Typer). Monta os adaptadores e chama os casos de uso. |
+| `grifo.config` | `Settings` (pydantic-settings), lido do `.env` ou do ambiente. |
 
 O acesso ao banco é psycopg 3 direto, sem ORM. Todo SQL aqui é específico do Postgres (BM25,
 `halfvec`, `COPY`, `ON CONFLICT`), então um ORM só acrescentaria uma dependência.
 
 ## Modelo de dados
 
-Derivado de `src/radar/adapters/postgres/migrations/`:
+Derivado de `src/grifo/adapters/postgres/migrations/`:
 
 ```mermaid
 erDiagram

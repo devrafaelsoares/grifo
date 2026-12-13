@@ -1,4 +1,4 @@
-# Radar DOU — plano de implementação
+# Grifo — plano de implementação
 
 Base: `plano técnico` (validado em 12/12/2026). Este documento diz **o que codar, em que ordem e como saber que terminou**.
 
@@ -11,7 +11,7 @@ Base: `plano técnico` (validado em 12/12/2026). Este documento diz **o que coda
 | Python | 3.12 via `uv` (a máquina tem 3.10; `uv` ainda não está instalado) | `uv` cuida da versão e do lock |
 | Banco | **ParadeDB** (`paradedb/paradedb`, tag fixada, Postgres 19) no `docker compose`: Postgres + `pg_search` 0.28 (BM25) + pgvector na mesma imagem | BM25 real dentro do Postgres, sem um segundo serviço (Elasticsearch/OpenSearch) para manter sincronizado |
 | Acesso ao banco | `psycopg` 3 direto + migrações em arquivos `.sql` numerados (`adapters/postgres/migrations/`), aplicadas por `migrate()` | todo o SQL é específico do Postgres (`pg_search`, pgvector, `ON CONFLICT`): um ORM não acrescenta nada. Decidido em 13/12/2026, no lugar de SQLAlchemy + Alembic |
-| CLI | `typer` | `radar collect ...`, `radar search ...` |
+| CLI | `typer` | `grifo collect ...`, `grifo search ...` |
 | Config | `pydantic-settings` lendo `.env` | credenciais nunca no código |
 | **Embeddings** | **`BAAI/bge-m3`** (multilíngue, 1024 dims, até 8192 tokens, local) | forte em português, custo zero; aceita trechos longos sem truncar |
 | **Reranker** | **`BAAI/bge-reranker-v2-m3`** (multilíngue, local, cross-encoder) | é o passo que dá o maior ganho no artigo; roda em CPU sobre ~150 candidatos |
@@ -22,7 +22,7 @@ Base: `plano técnico` (validado em 12/12/2026). Este documento diz **o que coda
 
 Plano B do embedding, se o `bge-m3` ficar lento demais em CPU: `intfloat/multilingual-e5-large` (1024 dims, mesmo esquema) ou `multilingual-e5-small` (384 dims, exige migração da coluna).
 
-**Nome:** a pasta é `farol-dou`, o produto é "Radar DOU". Uso `radar` como nome do pacote e da CLI; decidir antes do primeiro commit público.
+**Nome:** o produto é "Grifo"; `grifo` é o nome do pacote e da CLI.
 
 ## 1. Estrutura do repositório
 
@@ -32,7 +32,7 @@ farol-dou/
 ├── docker-compose.yml          # postgres+pgvector
 ├── .env.example                # INLABS_EMAIL, INLABS_SENHA, DATABASE_URL, GEMINI_API_KEY, CONTEXTUALIZADOR_MODELO, LLM_*, TELEGRAM_TOKEN
 ├── alembic/                    # migrações
-├── src/radar/
+├── src/grifo/
 │   ├── config.py
 │   ├── domain/                 # modelos Pydantic: Ato, Trecho, Interesse, Filtro, Julgamento, Alerta
 │   ├── ports/                  # interfaces: FonteDOU, RepositorioAtos, Fatiador, Contextualizador,
@@ -114,7 +114,7 @@ Cada etapa liga e desliga por opção (`--modo texto|vetor|hibrida`, `--contexto
 3. **Baixar 2 ou 3 dias reais** e guardar alguns XMLs em `tests/fixtures/`. Conferir os nomes dos campos no XML real antes de escrever o parser (o esperado é um `<article>` com atributos como `id`, `idMateria`, `pubName`, `pubDate`, `artType`, `artCategory`, `pdfPage` e um `<body>` com `Identifica`, `Ementa`, `Titulo`, `Texto` em HTML — **validar**).
 4. **Medir o volume:** atos por dia e por seção, e a distribuição de tamanho em tokens. Isso define quantos atos passam do limite de um trecho, ou seja, o custo do contextualizador e o tempo do `bge-m3`.
 
-**Pronto quando:** `radar collect --day 2026-12-11` baixa os ZIPs e os deixa em disco.
+**Pronto quando:** `grifo collect --day 2026-12-11` baixa os ZIPs e os deixa em disco.
 
 ### Dia 2 — parser e banco
 
@@ -186,20 +186,20 @@ CREATE TABLE coletas (            -- log de execução: métricas de tempo do RE
    **Validar no dia 2, contra a versão fixada da imagem:** a combinação de `stemmer` e `ascii_folding` na mesma chamada foi deduzida da documentação (que mostra cada opção sozinha); se a imagem já cria a extensão `vector` sozinha; e o tokenizador que dá melhor resultado em português (`pdb.simple` × `pdb.unicode_words` × `pdb.icu`). Um teste em `tests/` confirma que "licitações" encontra "licitacao".
 7. **Gravação idempotente:** `INSERT ... ON CONFLICT (id_inlabs) DO UPDATE ... WHERE atos.hash_conteudo <> EXCLUDED.hash_conteudo`. Ato alterado → trechos apagados e refeitos. Rodar a coleta duas vezes no mesmo dia não duplica nada.
 
-**Pronto quando:** `radar collect --day yesterday` grava os atos; rodar de novo dá `0 novos`.
+**Pronto quando:** `grifo collect --day yesterday` grava os atos; rodar de novo dá `0 novos`.
 
 ### Dia 3 — fatiamento, embeddings e busca híbrida
 
 8. **Fatiador estrutural** + testes com atos reais (portaria curta, edital longo, ato com tabela).
 9. **Cabeçalho de metadados** como contexto de todos os trechos (contexto do LLM fica para o dia 5).
-10. **Indexação:** `radar indexar --data ontem` → fatia, monta contexto, gera embeddings com `bge-m3` em lote (só trechos com `embedding IS NULL`). Medir trechos/segundo na CPU desta máquina e registrar em `coletas`.
+10. **Indexação:** `grifo indexar --data ontem` → fatia, monta contexto, gera embeddings com `bge-m3` em lote (só trechos com `embedding IS NULL`). Medir trechos/segundo na CPU desta máquina e registrar em `coletas`.
 11. **Busca híbrida** (`adapters/postgres/search.py`): top 150 + top 150, RRF, filtros, agregação por ato.
 
 ### Dia 4 — reranker, CLI e validação
 
 12. **Reranker** `bge-reranker-v2-m3` sobre os candidatos fundidos → top 20. Medir latência por consulta.
-13. `radar buscar "concursos de TI" --data ontem [--orgao ...] [--tipo ...] [--modo hibrida] [--contexto metadados] [--sem-rerank] [-n 10]` → tabela com tipo, órgão, título, trecho vencedor e link.
-14. Agendamento simples: `cron` (ou timer do systemd) rodando `radar collect` + `radar indexar` de manhã e de novo à tarde/noite (edições extras).
+13. `grifo buscar "concursos de TI" --data ontem [--orgao ...] [--tipo ...] [--modo hibrida] [--contexto metadados] [--sem-rerank] [-n 10]` → tabela com tipo, órgão, título, trecho vencedor e link.
+14. Agendamento simples: `cron` (ou timer do systemd) rodando `grifo collect` + `grifo indexar` de manhã e de novo à tarde/noite (edições extras).
 15. Teste manual com ~10 consultas variadas; anotar onde a busca erra. Isso já é o embrião do conjunto rotulado.
 
 **Pronto quando:** a CLI devolve atos reais e relevantes de ontem, com metadados como contexto e rerank ligado. **Corte de escopo:** se não estiver pronto no dia 5, nada além disso.
@@ -208,9 +208,9 @@ CREATE TABLE coletas (            -- log de execução: métricas de tempo do RE
 
 | Dia | Entrega |
 |---|---|
-| 5 | **Contextualizador** (seção 2.1, passo 3): porta + adaptador Gemini (`google-genai`, cache implícito, prompt em português) + adaptador falso para testes. Tabela `chamadas_llm` (modelo, tokens de entrada, de cache e de saída, custo). Medir a taxa de acerto do cache e o custo de um dia inteiro antes de ligar no agendamento. `radar indexar --contexto llm` reindexa só os atos com 2+ trechos. Comparar à mão 10 consultas com e sem contexto do LLM |
+| 5 | **Contextualizador** (seção 2.1, passo 3): porta + adaptador Gemini (`google-genai`, cache implícito, prompt em português) + adaptador falso para testes. Tabela `chamadas_llm` (modelo, tokens de entrada, de cache e de saída, custo). Medir a taxa de acerto do cache e o custo de um dia inteiro antes de ligar no agendamento. `grifo indexar --contexto llm` reindexa só os atos com 2+ trechos. Comparar à mão 10 consultas com e sem contexto do LLM |
 | 6 | Portas `JuizLLM` e `Resumidor` + primeiro adaptador. Teto diário de gasto aplicado a todas as chamadas |
-| 7 | **Interesses:** `radar interesse criar "editais de fomento à pesquisa em IA no Nordeste"` → LLM gera `Filtro` (órgãos, tipos, termos, região, consulta semântica) validado por Pydantic; salvo e editável (`radar interesse editar`) |
+| 7 | **Interesses:** `grifo interesse criar "editais de fomento à pesquisa em IA no Nordeste"` → LLM gera `Filtro` (órgãos, tipos, termos, região, consulta semântica) validado por Pydantic; salvo e editável (`grifo interesse editar`) |
 | 8 | **Matcher:** para cada interesse e dia → busca híbrida + rerank com os filtros → top 20 atos → juiz devolve `{relevante: bool, confianca, motivo}` em saída estruturada, recebendo o trecho vencedor **com o contexto marcado como contexto** (o artigo indica que separar contexto e trecho ajuda o modelo). Grava em `julgamentos`; esses registros viram os dados de treino da fase 4 |
 | 9 | **Resumo:** 2–3 linhas (o que é, quem é afetado, prazo) + link sempre. Cache por ato: o mesmo ato para dois interesses é resumido uma vez |
 | 10 | **Bot do Telegram:** `/start`, `/interesse <frase>`, `/meus`, `/parar`. Tabela `alertas_enviados` com UNIQUE (interesse, ato) para nunca mandar duplicado. Job diário: coletar → indexar → matcher → enviar |
@@ -272,5 +272,5 @@ A linha 4 × 5 responde se o contexto do LLM paga o próprio custo no DOU. Se n�
 1. Conta no INLABS e credenciais no `.env`.
 2. Chave da API do Gemini (Google AI Studio) para o contextualizador (dia 5), em `GEMINI_API_KEY` no `.env`. Limite de gasto mensal.
 3. Fornecedor do juiz e do resumo (dia 6), se não for o mesmo.
-4. Nome final: Radar ou Farol.
+4. ~~Nome final: Radar ou Farol.~~ Decidido: Grifo (o nome Radar DOU já era usado por um produto comercial).
 5. Bot no @BotFather (dia 10).

@@ -12,7 +12,7 @@ if [[ -f data/index.pid ]] && kill -0 "$(cat data/index.pid)" 2>/dev/null; then
   exit 1
 fi
 setsid nohup bash -c '
-  until PYTHONUNBUFFERED=1 nice -n 10 .venv/bin/radar index; do
+  until PYTHONUNBUFFERED=1 nice -n 10 .venv/bin/grifo index; do
     echo "$(date -Is) index stopped with an error; retrying in 60 s"
     sleep 60
   done

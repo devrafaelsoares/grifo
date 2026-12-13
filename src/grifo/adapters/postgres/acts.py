@@ -4,8 +4,8 @@ from dataclasses import astuple, fields
 import psycopg
 from psycopg import sql
 
-from radar.domain.act import Act
-from radar.ports.act_repository import SaveResult
+from grifo.domain.act import Act
+from grifo.ports.act_repository import SaveResult
 
 COLUMNS = [f.name for f in fields(Act)]
 _cols = sql.SQL(", ").join(map(sql.Identifier, COLUMNS))

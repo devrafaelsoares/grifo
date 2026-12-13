@@ -1,7 +1,7 @@
 from dataclasses import replace
 
-from radar.domain.chunking import Chunk
-from radar.use_cases.index_pending import index_pending
+from grifo.domain.chunking import Chunk
+from grifo.use_cases.index_pending import index_pending
 from tests.test_chunking import ACT
 
 

@@ -3,8 +3,8 @@ from datetime import date
 import httpx
 import pytest
 
-from radar.adapters.inlabs.client import InlabsClient, InlabsError, InlabsLoginError
-from radar.domain.section import Section
+from grifo.adapters.inlabs.client import InlabsClient, InlabsError, InlabsLoginError
+from grifo.domain.section import Section
 
 ZIP = b"PK\x03\x04fake-zip"
 DAY = date(2026, 12, 11)

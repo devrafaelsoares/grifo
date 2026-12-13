@@ -3,7 +3,7 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from radar.adapters.inlabs.parser import parse_article, parse_zip
+from grifo.adapters.inlabs.parser import parse_article, parse_zip
 
 FIXTURES = Path(__file__).parent / "fixtures" / "inlabs"
 

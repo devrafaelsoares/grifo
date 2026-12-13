@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from radar.domain.act import Act
+from grifo.domain.act import Act
 
 # Lines where a DOU act changes subject: a new article, chapter, section, title or annex.
 _STRUCTURE = re.compile(r"Art\. |(CAPÍTULO|Seção|SEÇÃO|TÍTULO|ANEXO)\b")

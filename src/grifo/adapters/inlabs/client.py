@@ -8,7 +8,7 @@ from typing import Self
 
 import httpx
 
-from radar.domain.section import Section
+from grifo.domain.section import Section
 
 SESSION_COOKIE = "inlabs_session_cookie"
 # The official script sends this header; it is "script" in hex.
@@ -38,7 +38,7 @@ class InlabsClient:
         self._email = email
         self._password = password
         self._http = http or httpx.Client(
-            base_url=self.BASE_URL, timeout=60, headers={"User-Agent": "radar-dou"}
+            base_url=self.BASE_URL, timeout=60, headers={"User-Agent": "grifo"}
         )
         self._attempts = attempts
         self._sleep = sleep

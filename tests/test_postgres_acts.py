@@ -1,9 +1,9 @@
 from dataclasses import replace
 from datetime import date
 
-from radar.adapters.postgres.acts import PostgresActs
-from radar.adapters.postgres.db import migrate
-from radar.domain.act import Act
+from grifo.adapters.postgres.acts import PostgresActs
+from grifo.adapters.postgres.db import migrate
+from grifo.domain.act import Act
 
 
 def make_act(inlabs_id: str, body: str = "texto", content_hash: str = "h1") -> Act:

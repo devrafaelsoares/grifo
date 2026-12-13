@@ -6,26 +6,26 @@ from zoneinfo import ZoneInfo
 
 import typer
 
-from radar.adapters.inlabs.client import InlabsClient, InlabsError
-from radar.adapters.inlabs.parser import parse_zip
-from radar.adapters.postgres.acts import PostgresActs
-from radar.adapters.postgres.chunks import PostgresChunks
-from radar.adapters.postgres.db import connect, migrate
-from radar.config import Settings
-from radar.domain.section import Section
-from radar.ports.act_repository import SaveResult
-from radar.use_cases.collect_day import collect_day
-from radar.use_cases.index_pending import index_pending
-from radar.use_cases.store_zips import store_zips
+from grifo.adapters.inlabs.client import InlabsClient, InlabsError
+from grifo.adapters.inlabs.parser import parse_zip
+from grifo.adapters.postgres.acts import PostgresActs
+from grifo.adapters.postgres.chunks import PostgresChunks
+from grifo.adapters.postgres.db import connect, migrate
+from grifo.config import Settings
+from grifo.domain.section import Section
+from grifo.ports.act_repository import SaveResult
+from grifo.use_cases.collect_day import collect_day
+from grifo.use_cases.index_pending import index_pending
+from grifo.use_cases.store_zips import store_zips
 
 BRASILIA = ZoneInfo("America/Sao_Paulo")
 
-app = typer.Typer(help="Radar DOU", no_args_is_help=True)
+app = typer.Typer(help="Grifo", no_args_is_help=True)
 
 
 @app.callback()
 def main() -> None:
-    """Keeps `radar <command>` a command group even while there is only one command."""
+    """Keeps `grifo <command>` a command group even while there is only one command."""
 
 
 def parse_day(value: str, now: datetime | None = None) -> date:
@@ -93,7 +93,7 @@ def index(
     ] = None,
 ) -> None:
     """Split new or changed acts into chunks and embed the chunks, newest days first."""
-    from radar.adapters.embeddings.local import LocalEmbedder
+    from grifo.adapters.embeddings.local import LocalEmbedder
 
     settings = Settings()
     embedder = LocalEmbedder(

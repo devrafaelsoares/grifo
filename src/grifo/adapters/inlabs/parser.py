@@ -8,7 +8,7 @@ from datetime import datetime
 
 from lxml import etree, html
 
-from radar.domain.act import Act
+from grifo.domain.act import Act
 
 # The XML comes from outside: never resolve entities or touch the network.
 _XML = etree.XMLParser(resolve_entities=False, no_network=True)

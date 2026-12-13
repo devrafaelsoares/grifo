@@ -4,8 +4,8 @@ from datetime import date
 from pathlib import Path
 from typing import Literal
 
-from radar.domain.section import Section
-from radar.ports.dou_source import DouSource
+from grifo.domain.section import Section
+from grifo.ports.dou_source import DouSource
 
 Status = Literal["downloaded", "updated", "unchanged", "missing", "failed"]
 
