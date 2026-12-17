@@ -33,6 +33,14 @@ def test_login_posts_credentials_as_form():
     assert seen["body"] == b"email=me%40example.com&password=secret"
 
 
+def test_login_blocked_by_firewall_says_so():
+    blocked = httpx.Response(403, text="Attack blocked by web application protection")
+    client = make_client(lambda r: blocked)
+
+    with pytest.raises(InlabsError, match="firewall"):
+        client.login()
+
+
 def test_login_without_session_cookie_raises():
     client = make_client(lambda r: httpx.Response(200, text="<html>login</html>"))
 

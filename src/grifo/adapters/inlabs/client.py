@@ -53,7 +53,12 @@ class InlabsClient:
 
     def login(self) -> None:
         self._http.cookies.clear()
-        self._request("POST", "/logar.php", data={"email": self._email, "password": self._password})
+        response = self._request(
+            "POST", "/logar.php", data={"email": self._email, "password": self._password}
+        )
+        # Observed on 2026-12-17: the WAF blocks this machine's IP with 403 "Attack blocked".
+        if response.status_code == 403:
+            raise InlabsError("INLABS firewall blocked this machine (HTTP 403), not credentials")
         if not self._http.cookies.get(SESSION_COOKIE):
             raise InlabsLoginError("INLABS did not return a session cookie: check the credentials")
 
