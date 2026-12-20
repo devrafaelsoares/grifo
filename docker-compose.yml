@@ -1,7 +1,7 @@
 services:
   db:
     # Postgres 19 + pg_search (BM25) + pgvector. Tag fixada: a sintaxe do pg_search muda entre versões.
-    image: paradedb/paradedb:0.28.0-pg19
+    image: paradedb/paradedb:v0.28.1-pg19
     environment:
       POSTGRES_USER: grifo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grifo}
