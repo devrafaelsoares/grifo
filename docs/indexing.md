@@ -7,8 +7,9 @@ dia ele veio, e a busca deixa de achá-lo por esses termos.
 
 **Cada trecho carrega o contexto do seu ato.** Antes de indexar, o Grifo prefixa todo trecho com
 um cabeçalho montado a partir dos campos do XML. O cabeçalho entra tanto no índice BM25 quanto no
-texto que vira vetor. É o primeiro passo da técnica de Contextual Retrieval; o contexto gerado por
-LLM para atos longos ainda está no roteiro ([plano](IMPLEMENTATION_PLAN.md)).
+texto que vira vetor. É o primeiro passo da técnica de Contextual Retrieval. O segundo,
+`grifo contextualize`, acrescenta aos trechos de atos longos um contexto escrito por LLM (seção
+[Contexto gerado por LLM](#contexto-gerado-por-llm)).
 
 ## Fluxo
 
@@ -98,13 +99,41 @@ antigo rodava a cerca de 20 atos por segundo; o novo ainda não foi medido nele.
 3. Para trocar de modelo, mude `EMBEDDING_MODEL` e rode `grifo index` de novo: todos os trechos
    ficam pendentes para o novo modelo, e os vetores do anterior continuam na tabela.
 
+## Contexto gerado por LLM
+
+O cabeçalho diz de que ato o trecho veio, mas não o que aquela parte do ato cobre. Num edital de 40
+trechos, o trecho com a tabela de vagas não diz que é a tabela de vagas. `grifo contextualize --day
+D` pede ao Gemini (`CONTEXTUALIZER_MODEL`) uma ou duas frases por trecho que situem o trecho dentro
+do ato. Depois rode `grifo index` para refazer os vetores desses trechos.
+
+1. **Seleção.** Só atos do dia com 2 trechos ou mais e com algum trecho ainda em
+   `context_source = 'metadata'`. Atos de um trecho só já são cobertos pelo cabeçalho.
+2. **Uma chamada por ato.** O prompt leva o cabeçalho e todos os trechos numerados
+   (`<trecho n="1">`), e a resposta é um JSON com um contexto por trecho. O artigo original faz uma
+   chamada por trecho com o ato inteiro em cache; medido em 11/12/2026, isso daria cerca de 10
+   milhões de tokens por dia, contra 2,6 milhões assim. Atos com mais de 30 trechos vão em janelas
+   de 30.
+3. **Contagem errada.** Em listas longas de itens quase iguais (registros de agrotóxicos, por
+   exemplo), o modelo às vezes devolve um contexto a menos. A janela é então pedida de novo em
+   duas metades, até chegar a um trecho; só um trecho sem contexto válido é erro.
+4. **Gravação.** Cada ato é gravado assim que chega: o contexto vai depois do cabeçalho
+   (`context || '\n' || contexto`), `context_source` vira `'llm'` e os vetores do trecho são
+   apagados. Uma falha (orçamento, Gemini fora) guarda o que já foi feito, e rodar de novo continua
+   de onde parou.
+
+Custo medido em 11/12/2026: 1.040 atos e 4.171 trechos, cerca de 2,56 milhões de tokens, 2.450
+por ato em média. Isso passa do `LLM_DAILY_TOKEN_LIMIT` padrão (2 milhões), que também cobre o
+juiz. Para um dia inteiro, suba o limite ou rode em dois dias.
+
 ## Limitações conhecidas
 
 - A busca que usa estes índices está em [Busca, juiz e interesses](search.md).
 - O `pg_search` aplica o stemmer antes de remover acentos: "licitações" e "licitação" viram
   `licit`, mas "licitacoes" vira `licitaco`. Consultas sem acento não acham no BM25 e dependem da
   busca vetorial.
-- O contexto é só o cabeçalho de metadados (`context_source = 'metadata'`). O contexto gerado por
-  LLM para atos longos ainda não foi implementado.
+- O ganho do contexto gerado por LLM na qualidade da busca ainda não foi medido. Só 11/12/2026
+  tem esse contexto; os outros dias continuam com o cabeçalho (`context_source = 'metadata'`).
+- `grifo contextualize` ainda não está no `scripts/daily.sh`: um dia custa mais que o orçamento
+  diário padrão.
 - O PyTorch instalado por `uv sync` é só CPU. Para usar GPU, instale um PyTorch com CUDA.
 - Trocar de modelo exige reindexar todos os trechos, o que leva horas num acervo grande.

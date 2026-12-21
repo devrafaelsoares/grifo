@@ -72,8 +72,9 @@ um ato em silêncio.
 ### Teto diário de gasto
 
 Cada chamada ao Gemini grava em `llm_calls` o modelo, a finalidade e os tokens de entrada e de
-saída que a resposta informa (`usageMetadata`; tokens de raciocínio contam como saída). Antes de
-cada chamada, o juiz soma os tokens do dia, no horário de Brasília, e, se a soma já chegou a
+saída que a resposta informa (`usageMetadata`; tokens de raciocínio contam como saída), e quantos
+tokens de entrada vieram do cache implícito do Gemini. Juiz e contextualizador dividem o mesmo
+teto. Antes de cada chamada, o cliente soma os tokens do dia, no horário de Brasília, e, se a soma já chegou a
 `LLM_DAILY_TOKEN_LIMIT`, para com o erro "daily LLM token budget reached" sem chamar a API.
 
 O teto é em tokens, não em reais: o Gemini informa tokens com exatidão, e o preço muda por modelo.

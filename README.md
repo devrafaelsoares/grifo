@@ -159,6 +159,7 @@ busca, o juiz e os interesses, em [Busca, juiz e interesses](docs/search.md).
 | `grifo collect` | Baixa os ZIPs do dia no INLABS e carrega os atos | `--day` (`today`, `yesterday` ou `AAAA-MM-DD`; padrão `today`), `--section` (repetível: `DO1`, `DO2`, `DO3`, `DO1E`, `DO2E`, `DO3E`; padrão todas) |
 | `grifo load` | Carrega no banco os atos dos ZIPs já baixados | `--day` (padrão: todos os dias em `data/zips/`) |
 | `grifo index` | Fatia os atos pendentes e gera os embeddings | `--max-chunks` (para depois de N trechos; padrão todos) |
+| `grifo contextualize` | Pede ao LLM um contexto para cada trecho dos atos longos do dia; rode `grifo index` depois | `--day` (padrão `today`), `--max-acts` |
 | `grifo search CONSULTA` | Busca híbrida nos trechos indexados | `--limit` (padrão 10), `--since` (dia inicial), `--judge` (filtra e resume com o LLM) |
 | `grifo interest add FRASE` | Cadastra um interesse | |
 | `grifo interest list` | Lista os interesses ativos, com o id | |
@@ -210,10 +211,10 @@ Variáveis lidas do `.env` ou do ambiente; o ambiente tem precedência.
 | `EMBEDDING_BATCH` | `16` | Trechos por lote de embedding |
 | `GEMINI_API_KEY` | vazio | Chave da API do Gemini (obrigatória para `search --judge` e `match`) |
 | `JUDGE_MODEL` | `gemini-3.5-flash-lite` | Modelo do juiz |
+| `CONTEXTUALIZER_MODEL` | `gemini-3.5-flash-lite` | Modelo que escreve o contexto dos trechos (`grifo contextualize`) |
 | `LLM_DAILY_TOKEN_LIMIT` | `2000000` | Teto de tokens (entrada + saída) do LLM por dia, no horário de Brasília; `0` desliga |
 
-`CONTEXTUALIZER_MODEL` e `TELEGRAM_TOKEN` já aparecem no `.env.example`, mas só serão usadas nas
-fases seguintes.
+`TELEGRAM_TOKEN` já aparece no `.env.example`, mas só será usada numa fase seguinte.
 
 > [!NOTE]
 > O `uv sync` instala o PyTorch só para CPU (fixado no `pyproject.toml` para não baixar vários GB
@@ -262,7 +263,7 @@ ar. O CI roda lint, mypy e testes em todo push na `main` e em todo pull request.
 - [x] Busca híbrida com fusão RRF
 - [x] Juiz por LLM com resumo em português simples (no lugar do reranker)
 - [x] Interesses em linguagem natural julgados todo dia
-- [ ] Contexto gerado por LLM para atos longos (Contextual Retrieval)
+- [x] Contexto gerado por LLM para atos longos (Contextual Retrieval), ainda fora da rotina diária
 - [ ] Canal de entrega dos alertas e servidor MCP
 - [ ] Avaliação com pares rotulados e juiz mais barato por ajuste fino
 

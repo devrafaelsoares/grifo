@@ -1,5 +1,6 @@
 import hashlib
 from collections.abc import Sequence
+from datetime import date
 
 import psycopg
 from psycopg import sql
@@ -45,6 +46,36 @@ class PostgresChunks:
                     for act_id, act_hash, chunks in acts
                     for c in chunks
                 ],
+            )
+
+    def acts_to_contextualize(
+        self, day: date, limit: int
+    ) -> list[tuple[int, Act, list[tuple[int, str]]]]:
+        rows = self._conn.execute(
+            sql.SQL(
+                "SELECT a.id, {}, array_agg(c.id ORDER BY c.ordinal),"
+                " array_agg(c.text ORDER BY c.ordinal)"
+                " FROM acts a JOIN chunks c ON c.act_id = a.id"
+                " WHERE a.day = %s AND c.day = %s"
+                " GROUP BY a.id"
+                " HAVING count(*) >= 2 AND bool_or(c.context_source = 'metadata')"
+                " ORDER BY a.id LIMIT %s"
+            ).format(_act_cols),
+            (day, day, limit),
+        )
+        return [(row[0], Act(*row[1:-2]), list(zip(row[-2], row[-1], strict=True))) for row in rows]
+
+    def set_contexts(self, contexts: Sequence[tuple[int, str]]) -> None:
+        with self._conn.transaction(), self._conn.cursor() as cur:
+            cur.executemany(
+                "UPDATE chunks SET context = context || E'\\n' || %s, context_source = 'llm'"
+                " WHERE id = %s AND context_source = 'metadata'",
+                [(context, chunk_id) for chunk_id, context in contexts],
+            )
+            # The vectors embedded the old context: drop them so `grifo index` redoes them.
+            cur.execute(
+                "DELETE FROM chunk_embeddings WHERE chunk_id = ANY(%s)",
+                ([chunk_id for chunk_id, _ in contexts],),
             )
 
     def chunks_to_embed(self, model: str, limit: int) -> list[tuple[int, str]]:

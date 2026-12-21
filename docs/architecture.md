@@ -75,9 +75,10 @@ erDiagram
         bigint id PK
         timestamptz at
         text model
-        text purpose "judge"
+        text purpose "judge ou context"
         int input_tokens
         int output_tokens
+        int cached_tokens
     }
     acts ||--o{ judgments : "recebe"
 
@@ -106,7 +107,7 @@ erDiagram
         int ordinal
         text text
         text context "cabeçalho de metadados"
-        text context_source "metadata"
+        text context_source "metadata ou llm"
         date day
         text section
         text root_organ

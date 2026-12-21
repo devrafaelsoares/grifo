@@ -9,7 +9,9 @@ from zoneinfo import ZoneInfo
 import psycopg
 import typer
 
-from grifo.adapters.gemini.judge import GeminiError, GeminiJudge
+from grifo.adapters.gemini.client import GeminiError, GeminiModel
+from grifo.adapters.gemini.contextualizer import GeminiContextualizer
+from grifo.adapters.gemini.judge import GeminiJudge
 from grifo.adapters.inlabs.client import InlabsClient, InlabsError
 from grifo.adapters.inlabs.parser import parse_zip
 from grifo.adapters.postgres.acts import PostgresActs
@@ -23,6 +25,7 @@ from grifo.domain.section import Section
 from grifo.ports.act_repository import SaveResult
 from grifo.ports.search import Hit
 from grifo.use_cases.collect_day import collect_day
+from grifo.use_cases.contextualize_day import contextualize_day
 from grifo.use_cases.index_pending import index_pending
 from grifo.use_cases.match_day import match_day
 from grifo.use_cases.search import search as search_acts
@@ -155,7 +158,7 @@ def search(
             for hit in search_acts(index, embedder, query, limit, first_day):
                 _show(hit, " ".join(hit.excerpt.split())[:240])
             return
-        with _gemini(settings, conn) as gemini:
+        with _gemini(settings, conn, GeminiJudge, settings.judge_model) as gemini:
             judged = search_and_judge(index, embedder, gemini, query, limit, first_day)
     for hit, verdict in judged:
         _show(hit, verdict.summary)
@@ -205,7 +208,10 @@ def match(
     _require_gemini(settings)
     target = parse_day(day)
     embedder = _query_embedder(settings)
-    with _database(settings) as conn, _gemini(settings, conn) as gemini:
+    with (
+        _database(settings) as conn,
+        _gemini(settings, conn, GeminiJudge, settings.judge_model) as gemini,
+    ):
         results = match_day(
             PostgresInterests(conn), PostgresSearch(conn), embedder, gemini, target, limit
         )
@@ -222,6 +228,23 @@ def match(
 
 
 @app.command()
+def contextualize(
+    day: Annotated[str, typer.Option(help="today, yesterday or YYYY-MM-DD")] = "today",
+    max_acts: Annotated[int | None, typer.Option(help="Stop after this many acts")] = None,
+) -> None:
+    """Have the LLM situate each chunk of the day's long acts; run grifo index after."""
+    settings = Settings()
+    _require_gemini(settings)
+    target = parse_day(day)
+    with (
+        _database(settings) as conn,
+        _gemini(settings, conn, GeminiContextualizer, settings.contextualizer_model) as gemini,
+    ):
+        acts, chunks = contextualize_day(PostgresChunks(conn), gemini, target, max_acts)
+    typer.echo(f"{target}: {chunks} chunks of {acts} acts contextualized; run grifo index")
+
+
+@app.command()
 def usage(days: Annotated[int, typer.Option(help="How many days back")] = 7) -> None:
     """LLM calls and tokens per day (Brasília time), against the daily budget."""
     settings = Settings()
@@ -229,10 +252,11 @@ def usage(days: Annotated[int, typer.Option(help="How many days back")] = 7) -> 
         rows = PostgresLlmUsage(conn).by_day(days)
     limit = settings.llm_daily_token_limit
     typer.echo(f"daily budget: {limit:,} tokens" if limit else "daily budget: none")
-    for day, model, calls, input_tokens, output_tokens in rows:
+    for day, model, calls, input_tokens, output_tokens, cached_tokens in rows:
         typer.echo(
             f"{day:%d/%m/%Y}  {model}  {calls} calls  "
             f"{input_tokens:,} in + {output_tokens:,} out = {input_tokens + output_tokens:,}"
+            + (f"  ({cached_tokens:,} in from cache)" if cached_tokens else "")
         )
     if not rows:
         typer.echo("No LLM calls in this period.")
@@ -245,17 +269,19 @@ def _require_gemini(settings: Settings) -> None:
 
 
 @contextmanager
-def _gemini(settings: Settings, conn: psycopg.Connection) -> Iterator[GeminiJudge]:
-    """The judge, under the daily token budget; a Gemini failure ends the command with a
-    readable message, not a traceback."""
-    with GeminiJudge(
+def _gemini[M: GeminiModel](
+    settings: Settings, conn: psycopg.Connection, kind: type[M], model: str
+) -> Iterator[M]:
+    """A Gemini model, under the daily token budget; a Gemini failure
+    ends the command with a readable message, not a traceback."""
+    with kind(
         settings.gemini_api_key.get_secret_value(),
-        settings.judge_model,
+        model,
         usage=PostgresLlmUsage(conn),
         daily_token_limit=settings.llm_daily_token_limit,
-    ) as judge:
+    ) as gemini:
         try:
-            yield judge
+            yield gemini
         except GeminiError as exc:
             typer.echo(f"Gemini: {exc}", err=True)
             raise typer.Exit(1) from exc

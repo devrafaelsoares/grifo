@@ -8,4 +8,13 @@ class LlmUsage(Protocol):
         """Input plus output tokens of today's calls, today counted in Brasília time."""
         ...
 
-    def record(self, model: str, purpose: str, input_tokens: int, output_tokens: int) -> None: ...
+    def record(
+        self,
+        model: str,
+        purpose: str,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int = 0,
+    ) -> None:
+        """cached_tokens: the part of input_tokens served from the provider's cache."""
+        ...

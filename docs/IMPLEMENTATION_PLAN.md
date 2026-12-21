@@ -18,7 +18,9 @@ Base: `plano técnico` (validado em 12/12/2026). Este documento diz **o que coda
 Andamento: fase 1 completa (coleta, carga, indexação, busca híbrida, CLI, cron diário); da fase 2,
 o juiz, os interesses e o matcher (dias 6–8) estão prontos, com resumo junto do veredito (dia 9).
 O teto diário de gasto (dia 6) existe em tokens, com registro de cada chamada em `llm_calls`.
-Faltam o contextualizador (dia 5) e o canal de entrega. Detalhes de como a busca
+O contextualizador (dia 5) existe como `grifo contextualize`, com uma chamada por ato em vez de
+uma por trecho, e ainda fora da rotina diária ([indexing.md](indexing.md)). Falta o canal de
+entrega. Detalhes de como a busca
 e o juiz funcionam em [search.md](search.md).
 
 ## 0. Decisões de partida

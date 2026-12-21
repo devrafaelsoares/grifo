@@ -115,8 +115,8 @@ class FakeUsage:
     def spent_today(self):
         return self.spent
 
-    def record(self, model, purpose, input_tokens, output_tokens):
-        self.calls.append((model, purpose, input_tokens, output_tokens))
+    def record(self, model, purpose, input_tokens, output_tokens, cached_tokens=0):
+        self.calls.append((model, purpose, input_tokens, output_tokens, cached_tokens))
 
 
 def test_judge_records_the_tokens_gemini_reports():
@@ -128,7 +128,7 @@ def test_judge_records_the_tokens_gemini_reports():
         lambda r: httpx.Response(200, json=body), usage=usage, daily_token_limit=10_000
     ).judge("x", HIT)
 
-    assert usage.calls == [("gemini-test", "judge", 900, 40)]
+    assert usage.calls == [("gemini-test", "judge", 900, 40, 0)]
 
 
 def test_judge_stops_before_calling_gemini_once_the_daily_budget_is_spent():

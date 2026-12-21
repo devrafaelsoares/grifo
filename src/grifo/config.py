@@ -18,4 +18,5 @@ class Settings(BaseSettings):
     embedding_batch: int = 16
     gemini_api_key: SecretStr = SecretStr("")
     judge_model: str = "gemini-3.5-flash-lite"
+    contextualizer_model: str = "gemini-3.5-flash-lite"
     llm_daily_token_limit: int = 2_000_000  # input + output tokens per day; 0 = no limit

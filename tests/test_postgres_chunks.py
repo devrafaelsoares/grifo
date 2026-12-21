@@ -91,3 +91,46 @@ def test_replace_many_swaps_the_chunks_of_several_acts_at_once(db):
     texts = db.execute("SELECT text FROM chunks ORDER BY act_id, ordinal").fetchall()
     assert texts == [("um",), ("dois-a",), ("dois-b",), ("intocado",)]
     assert chunks.acts_to_chunk(limit=10) == []
+
+
+def test_acts_to_contextualize_are_the_days_multi_chunk_acts_still_without_llm_context(db):
+    from datetime import date
+
+    PostgresActs(db).save(
+        [make_act("1"), make_act("2"), replace(make_act("3"), day=date(2026, 12, 10))]
+    )
+    chunks = PostgresChunks(db)
+    (id1, a1), (id2, a2), (id3, a3) = sorted(chunks.acts_to_chunk(limit=10), key=lambda x: x[0])
+    two = [Chunk(0, "a", "ctx"), Chunk(1, "b", "ctx")]
+    chunks.replace_many([(id1, a1.content_hash, two), (id2, a2.content_hash, two[:1])])
+    chunks.replace_many([(id3, a3.content_hash, two)])
+
+    pending = chunks.acts_to_contextualize(date(2026, 12, 11), limit=10)
+
+    assert [(act_id, act.inlabs_id, [t for _, t in parts]) for act_id, act, parts in pending] == [
+        (id1, "1", ["a", "b"])
+    ]
+
+
+def test_set_contexts_appends_the_llm_context_and_drops_stale_vectors(db):
+    from datetime import date
+
+    PostgresActs(db).save([make_act("1")])
+    chunks = PostgresChunks(db)
+    act_id, act = chunks.acts_to_chunk(limit=10)[0]
+    chunks.replace(act_id, act.content_hash, [Chunk(0, "a", "Portaria"), Chunk(1, "b", "Portaria")])
+    (c1, _), (c2, _) = chunks.chunks_to_embed(MODEL, limit=10)
+    chunks.set_embeddings(MODEL, [(c1, vector(1.0)), (c2, vector(1.0))])
+
+    chunks.set_contexts([(c1, "Abre o concurso."), (c2, "Lista as vagas.")])
+
+    rows = db.execute("SELECT context, context_source FROM chunks ORDER BY id").fetchall()
+    assert rows == [
+        ("Portaria\nAbre o concurso.", "llm"),
+        ("Portaria\nLista as vagas.", "llm"),
+    ]
+    assert [t for _, t in chunks.chunks_to_embed(MODEL, limit=10)] == [
+        "Portaria\nAbre o concurso.\n\na",
+        "Portaria\nLista as vagas.\n\nb",
+    ]
+    assert chunks.acts_to_contextualize(date(2026, 12, 11), limit=10) == []
