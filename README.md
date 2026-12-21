@@ -20,6 +20,7 @@
   <a href="#início-rápido">Início rápido</a> ·
   <a href="#comandos">Comandos</a> ·
   <a href="docs/indexing.md">Indexação</a> ·
+  <a href="docs/search.md">Busca e juiz</a> ·
   <a href="docs/architecture.md">Arquitetura</a> ·
   <a href="docs/brand/README.md">Marca</a> ·
   <a href="CONTRIBUTING.md">Contribuir</a>
@@ -31,7 +32,8 @@
 
 O Grifo baixa todo dia o Diário Oficial da União do INLABS, guarda cada ato num Postgres e
 fatia os atos em trechos com índice textual (BM25) e vetorial (embeddings gerados localmente).
-Hoje o projeto coleta, carrega e indexa; a busca e os alertas estão no roteiro.
+Para cada interesse cadastrado, busca os atos do dia e pede a um LLM (Gemini) que decida quais
+servem e explique cada um em português simples. Falta o canal de entrega dos alertas.
 
 O objetivo é avisar a pessoa quando sair um ato que bate com um interesse escrito em linguagem
 natural, como "licitações de software em universidades federais" ou "portarias da ANEEL sobre
@@ -49,6 +51,12 @@ geração distribuída", sem depender de palavras-chave exatas e sem raspar o si
   seção, órgão e tipo dentro do mesmo índice.
 - **Embeddings locais, um índice por modelo.** Vetores `halfvec` com índice HNSW parcial por
   modelo, então dois modelos convivem para comparação.
+- **Busca híbrida.** BM25 e vetores combinados por Reciprocal Rank Fusion, com filtro de data
+  dentro dos dois índices. Veja [Busca, juiz e interesses](docs/search.md).
+- **Juiz por LLM.** O Gemini lê o ato inteiro, descarta o que só cita o assunto de passagem e
+  resume em até 3 frases o que muda para a pessoa. Saída em JSON Schema, temperatura 0.
+- **Interesses com memória.** Cada veredito fica gravado, relevante ou não: rodar de novo não paga
+  o LLM duas vezes, e os vereditos viram dados de avaliação.
 - **Coleta tolerante a falhas.** Cada requisição ao INLABS tenta 4 vezes; uma seção com erro não
   impede as outras.
 - **Ports & Adapters.** Domínio e casos de uso não conhecem INLABS, Postgres nem o modelo de
@@ -80,6 +88,20 @@ Fatie e gere os embeddings dos 1000 trechos mais recentes. Na primeira vez, o mo
 uv run grifo index --max-chunks 1000
 ```
 
+Busque, com ou sem o juiz (o juiz pede `GEMINI_API_KEY` no `.env`):
+
+```bash
+uv run grifo search "reajuste de tarifa de energia" --since yesterday
+uv run grifo search "concursos para professor de universidade federal" --judge
+```
+
+Cadastre um interesse e julgue os atos do dia:
+
+```bash
+uv run grifo interest add "licitações para compra de computadores e equipamentos de TI"
+uv run grifo match --day yesterday
+```
+
 Confira o resultado no banco:
 
 ```bash
@@ -91,6 +113,12 @@ docker compose exec db psql -U grifo -d grifo -c "SELECT model, count(*) FROM ch
 > Em dezembro de 2026, o firewall do INLABS recusava toda requisição da edição extra da seção 3
 > (`DO3E`). Como `collect` baixa todas as seções por padrão, ele termina com código 1 mesmo depois
 > de salvar as outras. Para evitar, escolha as seções: `--section DO1 --section DO2 --section DO3`.
+
+> [!WARNING]
+> Baixar muitos dias seguidos pode fazer o firewall do INLABS bloquear o IP da máquina: toda
+> página responde HTTP 403 "Attack blocked" e `collect` avisa "INLABS firewall blocked this
+> machine". Espalhe coletas grandes por vários dias. Se o bloqueio não passar, peça a liberação ao
+> atendimento do INLABS informando o Incident Id da página de bloqueio. Não contorne o bloqueio.
 
 ## Como funciona
 
@@ -104,6 +132,9 @@ flowchart LR
     CM --> B[Índice BM25 pg_search<br/>stemmer português]
     E --> DB[(chunks +<br/>chunk_embeddings)]
     B --> DB
+    DB -->|grifo search / match| H[Busca híbrida<br/>BM25 + vetor, RRF]
+    H --> J[Juiz LLM<br/>Gemini]
+    J --> V[(judgments)]
 ```
 
 1. **Coleta** (`grifo collect`): entra no INLABS com a sua conta, baixa os ZIPs de cada seção para
@@ -111,8 +142,13 @@ flowchart LR
 2. **Carga** (`grifo load`): lê os XML dos ZIPs já baixados e grava cada ato em `acts`.
 3. **Indexação** (`grifo index`): fatia os atos novos ou alterados, prefixa cada trecho com o
    cabeçalho de metadados e gera os embeddings, dos dias mais recentes para os mais antigos.
+4. **Busca** (`grifo search`): combina os 50 melhores trechos por palavras e os 50 mais próximos
+   por significado e devolve um trecho por ato. Com `--judge`, o Gemini filtra e resume.
+5. **Matcher** (`grifo match`): para cada interesse ativo, julga os 20 melhores atos do dia ainda
+   sem veredito e grava todos os vereditos em `judgments`.
 
-O passo a passo do fatiamento e dos índices está em [Indexação dos atos](docs/indexing.md).
+O passo a passo do fatiamento e dos índices está em [Indexação dos atos](docs/indexing.md); a
+busca, o juiz e os interesses, em [Busca, juiz e interesses](docs/search.md).
 
 ## Comandos
 
@@ -121,9 +157,31 @@ O passo a passo do fatiamento e dos índices está em [Indexação dos atos](doc
 | `grifo collect` | Baixa os ZIPs do dia no INLABS e carrega os atos | `--day` (`today`, `yesterday` ou `AAAA-MM-DD`; padrão `today`), `--section` (repetível: `DO1`, `DO2`, `DO3`, `DO1E`, `DO2E`, `DO3E`; padrão todas) |
 | `grifo load` | Carrega no banco os atos dos ZIPs já baixados | `--day` (padrão: todos os dias em `data/zips/`) |
 | `grifo index` | Fatia os atos pendentes e gera os embeddings | `--max-chunks` (para depois de N trechos; padrão todos) |
+| `grifo search CONSULTA` | Busca híbrida nos trechos indexados | `--limit` (padrão 10), `--since` (dia inicial), `--judge` (filtra e resume com o LLM) |
+| `grifo interest add FRASE` | Cadastra um interesse | |
+| `grifo interest list` | Lista os interesses ativos, com o id | |
+| `grifo interest remove ID` | Desativa um interesse; os vereditos ficam | |
+| `grifo match` | Julga os atos do dia para cada interesse ativo | `--day` (padrão `today`), `--limit` (candidatos por interesse; padrão 20) |
 
 As datas seguem o horário de Brasília. Todos os comandos podem rodar de novo sem duplicar dados, e
 `uv run grifo --help` lista as opções.
+
+### Rotina diária
+
+`scripts/daily.sh` coleta ontem e hoje, indexa e roda o matcher para os dois dias. Uma seção com
+erro não para as outras, duas execuções nunca rodam juntas e o log vai para `data/daily.log`.
+Ontem entra de novo para pegar edições extras publicadas depois da execução anterior; os atos já
+julgados não voltam ao LLM.
+
+```bash
+crontab -e
+# 12:00 no fuso da máquina (aqui, CET = 08:00 em Brasília), depois da publicação no INLABS
+0 12 * * * /caminho/para/grifo/scripts/daily.sh
+```
+
+Para recuperar dias perdidos: `scripts/daily.sh 2026-12-12 2026-12-13`.
+
+### Indexação em segundo plano
 
 A primeira indexação de um acervo grande leva horas. Para rodar desacoplada do terminal:
 
@@ -147,9 +205,11 @@ Variáveis lidas do `.env` ou do ambiente; o ambiente tem precedência.
 | `EMBEDDING_DEVICE` | `auto` | `auto` usa CUDA se houver GPU; ou `cpu`, `cuda` |
 | `EMBEDDING_THREADS` | `8` | Threads do PyTorch (`0` = todos os núcleos) |
 | `EMBEDDING_BATCH` | `16` | Trechos por lote de embedding |
+| `GEMINI_API_KEY` | vazio | Chave da API do Gemini (obrigatória para `search --judge` e `match`) |
+| `JUDGE_MODEL` | `gemini-3.5-flash-lite` | Modelo do juiz |
 
-`GEMINI_API_KEY`, `CONTEXTUALIZER_MODEL` e `TELEGRAM_TOKEN` já aparecem no `.env.example`, mas só
-serão usadas nas fases seguintes.
+`CONTEXTUALIZER_MODEL` e `TELEGRAM_TOKEN` já aparecem no `.env.example`, mas só serão usadas nas
+fases seguintes.
 
 > [!NOTE]
 > O `uv sync` instala o PyTorch só para CPU (fixado no `pyproject.toml` para não baixar vários GB
@@ -165,11 +225,12 @@ serão usadas nas fases seguintes.
 | Pacote | Responsabilidade |
 | --- | --- |
 | `grifo.domain` | `Act`, `Section` e o fatiamento dos atos, sem dependências externas |
-| `grifo.ports` | Interfaces: fonte do DOU, repositório de atos, indexação |
-| `grifo.use_cases` | `collect_day`, `store_zips`, `index_pending` |
+| `grifo.ports` | Interfaces: fonte do DOU, repositórios, indexação, busca, juiz, interesses |
+| `grifo.use_cases` | `collect_day`, `store_zips`, `index_pending`, `search`, `search_and_judge`, `match_day` |
 | `grifo.adapters.inlabs` | Cliente HTTP e parser do XML |
-| `grifo.adapters.postgres` | Repositórios e migrações SQL |
+| `grifo.adapters.postgres` | Repositórios, busca híbrida e migrações SQL |
 | `grifo.adapters.embeddings` | sentence-transformers local |
+| `grifo.adapters.gemini` | Juiz por LLM na API REST do Gemini |
 | `grifo.cli` | Comando `grifo` (Typer) |
 
 Os ZIPs ficam em disco e são a fonte da carga: se o banco for perdido, `grifo load` reconstrói a
@@ -194,10 +255,12 @@ ar. O CI roda lint, mypy e testes em todo push na `main` e em todo pull request.
 
 - [x] Coleta no INLABS, parser do XML e carga repetível
 - [x] Fatiamento estrutural e embeddings locais com índices BM25 e HNSW
-- [ ] Busca híbrida com fusão RRF e reranker
+- [x] Busca híbrida com fusão RRF
+- [x] Juiz por LLM com resumo em português simples (no lugar do reranker)
+- [x] Interesses em linguagem natural julgados todo dia
 - [ ] Contexto gerado por LLM para atos longos (Contextual Retrieval)
-- [ ] Alertas por interesse escrito em linguagem natural
-- [ ] Bot do Telegram e servidor MCP
+- [ ] Canal de entrega dos alertas e servidor MCP
+- [ ] Avaliação com pares rotulados e juiz mais barato por ajuste fino
 
 Detalhes, decisões e riscos em [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md).
 

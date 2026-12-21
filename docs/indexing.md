@@ -94,8 +94,7 @@ trechos por segundo; o `BAAI/bge-m3` fez 0,13 por segundo, lento demais para o a
 
 ## Limitações conhecidas
 
-- A busca ainda não existe. Os índices estão prontos, mas a busca híbrida com fusão RRF e
-  reranker está no roteiro.
+- A busca que usa estes índices está em [Busca, juiz e interesses](search.md).
 - O `pg_search` aplica o stemmer antes de remover acentos: "licitações" e "licitação" viram
   `licit`, mas "licitacoes" vira `licitaco`. Consultas sem acento não acham no BM25 e dependem da
   busca vetorial.

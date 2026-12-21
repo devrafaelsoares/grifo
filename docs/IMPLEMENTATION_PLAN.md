@@ -4,6 +4,22 @@ Base: `plano técnico` (validado em 12/12/2026). Este documento diz **o que coda
 
 **Revisão 13/12/2026:** embeddings e reranker multilíngues, e recuperação segundo o *Contextual Retrieval* da Anthropic (ver seção 2). BM25 de verdade com **ParadeDB** (`pg_search`) e contextualizador com **Gemini**.
 
+**Revisão 21/12/2026** (o que mudou em relação ao texto abaixo, que fica como registro):
+
+| Tema | Plano original | Como ficou | Por quê |
+|---|---|---|---|
+| Embeddings | `bge-m3` (1024 dims) | `intfloat/multilingual-e5-small` (384 dims) por padrão, modelo configurável (`EMBEDDING_MODEL`) e vetores numa tabela por modelo (`chunk_embeddings`) | `bge-m3` levava ~8 s por trecho na CPU compartilhada; o e5-small indexou os 534 mil trechos em ~3 dias. Em GPU, o `bge-m3` entra sem migração |
+| Tamanho dos trechos | ~800 tokens | até 1500 caracteres (~400 tokens) | cabe nos 512 tokens dos modelos e5 com o cabeçalho |
+| Reranker | `bge-reranker-v2-m3` | **juiz por LLM** (Gemini Flash-Lite) sobre os candidatos da busca | o juiz também descarta o que não serve e escreve o resumo; o reranker só reordenaria |
+| SDK do Gemini | `google-genai` | REST com `httpx` | uma chamada só; evita uma dependência |
+| Interesse | frase + filtro estruturado gerado por LLM | só a frase, usada como consulta | resultados já limpos com o juiz; o filtro volta se a avaliação mostrar perda de recall |
+| Telegram | dia 10 | adiado | o matcher grava os vereditos; o canal de entrega fica para depois |
+
+Andamento: fase 1 completa (coleta, carga, indexação, busca híbrida, CLI, cron diário); da fase 2,
+o juiz, os interesses e o matcher (dias 6–8) estão prontos, com resumo junto do veredito (dia 9).
+Faltam o contextualizador (dia 5), o teto de gasto e o canal de entrega. Detalhes de como a busca
+e o juiz funcionam em [search.md](search.md).
+
 ## 0. Decisões de partida
 
 | Tema | Decisão | Motivo |
