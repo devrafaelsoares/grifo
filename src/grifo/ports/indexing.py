@@ -20,3 +20,7 @@ class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         """One normalized vector per document text."""
         ...
+
+    def embed_query(self, text: str) -> list[float]:
+        """A normalized vector for a search query (some models embed queries differently)."""
+        ...

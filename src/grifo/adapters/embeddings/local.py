@@ -26,7 +26,7 @@ class LocalEmbedder:
         if device == "cuda":
             self._model.half()  # ~2x faster on GPU, same rankings
         self.model_name = model_name
-        self.dimensions: int = self._model.get_sentence_embedding_dimension() or 0
+        self.dimensions: int = self._model.get_embedding_dimension() or 0
         self._batch_size = batch_size
         self.query_prefix, self.passage_prefix = next(
             (p for name, p in _PREFIXES.items() if model_name.startswith(name)), ("", "")

@@ -11,11 +11,13 @@ from grifo.adapters.inlabs.parser import parse_zip
 from grifo.adapters.postgres.acts import PostgresActs
 from grifo.adapters.postgres.chunks import PostgresChunks
 from grifo.adapters.postgres.db import connect, migrate
+from grifo.adapters.postgres.search import PostgresSearch
 from grifo.config import Settings
 from grifo.domain.section import Section
 from grifo.ports.act_repository import SaveResult
 from grifo.use_cases.collect_day import collect_day
 from grifo.use_cases.index_pending import index_pending
+from grifo.use_cases.search import search as search_acts
 from grifo.use_cases.store_zips import store_zips
 
 BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -116,6 +118,35 @@ def index(
             chunks, embedder, settings.embedding_batch, max_chunks, progress
         )
     typer.echo(f"{acts} acts chunked, {embedded} chunks embedded with {embedder.model_name}")
+
+
+@app.command()
+def search(
+    query: Annotated[str, typer.Argument(help="What to look for, in plain Portuguese")],
+    limit: Annotated[int, typer.Option(help="How many acts to show")] = 10,
+    since: Annotated[
+        str | None, typer.Option(help="Only acts from this day on: today, yesterday or YYYY-MM-DD")
+    ] = None,
+) -> None:
+    """Find acts about QUERY by words (BM25) and by meaning (vectors)."""
+    from grifo.adapters.embeddings.local import LocalEmbedder
+
+    settings = Settings()
+    embedder = LocalEmbedder(
+        settings.embedding_model,
+        device=settings.embedding_device,
+        threads=settings.embedding_threads,
+    )
+    with connect(settings.database_url) as conn:
+        hits = search_acts(
+            PostgresSearch(conn), embedder, query, limit, parse_day(since) if since else None
+        )
+    for h in hits:
+        excerpt = " ".join(h.excerpt.split())[:240]
+        typer.echo(f"\n{h.day:%d/%m/%Y} {h.section} · {h.act_type} · {h.organ}")
+        typer.echo(f"  {h.title}\n  {excerpt}\n  {h.url}")
+    if not hits:
+        typer.echo("Nothing found.")
 
 
 def _store(settings: Settings, zips: list[Path], label: str = "acts") -> SaveResult:
