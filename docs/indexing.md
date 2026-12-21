@@ -125,14 +125,21 @@ Custo medido em 11/12/2026: 1.040 atos e 4.171 trechos, cerca de 2,56 milhões d
 por ato em média. Isso passa do `LLM_DAILY_TOKEN_LIMIT` padrão (2 milhões), que também cobre o
 juiz. Para um dia inteiro, suba o limite ou rode em dois dias.
 
+Ganho medido em 11/12/2026, com 10 consultas e o juiz contando quantos dos 10 primeiros atos são
+relevantes: precisão@10 de 0,40 para 0,44. Quase todo o ganho veio de uma consulta ("nomeação de
+servidores aprovados em concurso", de 4 para 8); as outras nove mudaram em um ato ou nada. Com 10
+consultas, a diferença está dentro do ruído do juiz, e não justifica sozinha 2,5 milhões de tokens
+por dia. Uma avaliação com pares rotulados (roteiro do README) deve decidir.
+
 ## Limitações conhecidas
 
 - A busca que usa estes índices está em [Busca, juiz e interesses](search.md).
 - O `pg_search` aplica o stemmer antes de remover acentos: "licitações" e "licitação" viram
   `licit`, mas "licitacoes" vira `licitaco`. Consultas sem acento não acham no BM25 e dependem da
   busca vetorial.
-- O ganho do contexto gerado por LLM na qualidade da busca ainda não foi medido. Só 11/12/2026
-  tem esse contexto; os outros dias continuam com o cabeçalho (`context_source = 'metadata'`).
+- O ganho do contexto gerado por LLM foi pequeno na única medição (0,40 para 0,44, 10 consultas).
+  Só 11/12/2026 tem esse contexto; os outros dias continuam com o cabeçalho
+  (`context_source = 'metadata'`).
 - `grifo contextualize` ainda não está no `scripts/daily.sh`: um dia custa mais que o orçamento
   diário padrão.
 - O PyTorch instalado por `uv sync` é só CPU. Para usar GPU, instale um PyTorch com CUDA.
