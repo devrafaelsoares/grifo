@@ -22,8 +22,9 @@ LLM para atos longos ainda está no roteiro ([plano](IMPLEMENTATION_PLAN.md)).
 3. **Fatiamento.** `split_act` junta linhas inteiras até 1500 caracteres (cerca de 400 tokens).
    Regras na seção [Fatiamento](#fatiamento).
 4. **Cabeçalho.** `metadata_header` monta o contexto, igual para todos os trechos do ato.
-5. **Gravação.** Os trechos antigos do ato são apagados e os novos inseridos numa transação. Os
-   vetores dos trechos antigos somem junto (`ON DELETE CASCADE`).
+5. **Gravação.** Para cada lote de 500 atos, os trechos antigos são apagados e os novos inseridos
+   numa única transação: cada commit cria um segmento no índice `pg_search`, então um commit por
+   ato era o gargalo. Os vetores dos trechos antigos somem junto (`ON DELETE CASCADE`).
 6. **Embeddings.** Em lotes de `EMBEDDING_BATCH`, busca os trechos sem vetor do modelo atual, mais
    recentes primeiro, e grava um `halfvec` normalizado por trecho. `--max-chunks` interrompe esta
    fase, que é a lenta.
@@ -83,6 +84,11 @@ modelo foi treinado.
 
 Medidas num servidor compartilhado de 18 vCPUs, só CPU: o `multilingual-e5-small` gera cerca de 2
 trechos por segundo; o `BAAI/bge-m3` fez 0,13 por segundo, lento demais para o acervo.
+
+O fatiamento, antes dos embeddings, gravava um ato por transação. Com os lotes de 500 por
+transação, 2.000 atos reais (4.570 trechos) passaram de 9 s para 1,1 s (223 para 1.847 atos por
+segundo), num banco de teste vazio. No acervo real (índice com 534 mil trechos), o fatiamento
+antigo rodava a cerca de 20 atos por segundo; o novo ainda não foi medido nele.
 
 ## Operação
 

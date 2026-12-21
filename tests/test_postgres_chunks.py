@@ -73,3 +73,21 @@ def test_each_model_gets_its_own_vector_index(db):
     ).fetchall()
     assert len(indexes) == 1
     assert "halfvec(384)" in indexes[0][0]
+
+
+def test_replace_many_swaps_the_chunks_of_several_acts_at_once(db):
+    PostgresActs(db).save([make_act("1"), make_act("2"), make_act("3")])
+    chunks = PostgresChunks(db)
+    (id1, a1), (id2, a2), (id3, a3) = chunks.acts_to_chunk(limit=10)
+    chunks.replace(id3, a3.content_hash, [Chunk(0, "intocado", "ctx")])
+
+    chunks.replace_many(
+        [
+            (id1, a1.content_hash, [Chunk(0, "um", "ctx")]),
+            (id2, a2.content_hash, [Chunk(0, "dois-a", "ctx"), Chunk(1, "dois-b", "ctx")]),
+        ]
+    )
+
+    texts = db.execute("SELECT text FROM chunks ORDER BY act_id, ordinal").fetchall()
+    assert texts == [("um",), ("dois-a",), ("dois-b",), ("intocado",)]
+    assert chunks.acts_to_chunk(limit=10) == []

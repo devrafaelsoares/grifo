@@ -28,14 +28,23 @@ class PostgresChunks:
         return [(row[0], Act(*row[1:])) for row in rows]
 
     def replace(self, act_id: int, act_hash: str, chunks: Sequence[Chunk]) -> None:
+        self.replace_many([(act_id, act_hash, chunks)])
+
+    def replace_many(self, acts: Sequence[tuple[int, str, Sequence[Chunk]]]) -> None:
+        """Swap the chunks of each (act id, act hash, chunks) in a single transaction: every
+        commit costs a pg_search index segment, so one commit per act is slow."""
         with self._conn.transaction(), self._conn.cursor() as cur:
-            cur.execute("DELETE FROM chunks WHERE act_id = %s", (act_id,))
+            cur.execute("DELETE FROM chunks WHERE act_id = ANY(%s)", ([a for a, _, _ in acts],))
             cur.executemany(
                 "INSERT INTO chunks"
                 " (act_id, act_hash, ordinal, text, context, day, section, root_organ, act_type)"
                 " SELECT id, %s, %s, %s, %s, day, section, root_organ, act_type"
                 " FROM acts WHERE id = %s",
-                [(act_hash, c.ordinal, c.text, c.context, act_id) for c in chunks],
+                [
+                    (act_hash, c.ordinal, c.text, c.context, act_id)
+                    for act_id, act_hash, chunks in acts
+                    for c in chunks
+                ],
             )
 
     def chunks_to_embed(self, model: str, limit: int) -> list[tuple[int, str]]:

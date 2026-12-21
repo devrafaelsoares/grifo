@@ -14,8 +14,9 @@ class FakeChunks:
     def acts_to_chunk(self, limit):
         return [(i, a) for i, a in self.pending_acts if i not in self.stored][:limit]
 
-    def replace(self, act_id, act_hash, chunks):
-        self.stored[act_id] = list(chunks)
+    def replace_many(self, acts):
+        for act_id, _, chunks in acts:
+            self.stored[act_id] = list(chunks)
 
     def chunks_to_embed(self, model, limit):
         pending = [

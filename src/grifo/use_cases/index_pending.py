@@ -18,8 +18,7 @@ def index_pending(
     """
     acts_done = 0
     while batch := repo.acts_to_chunk(limit=500):
-        for act_id, act in batch:
-            repo.replace(act_id, act.content_hash, split_act(act))
+        repo.replace_many([(act_id, act.content_hash, split_act(act)) for act_id, act in batch])
         acts_done += len(batch)
 
     embedded = 0
