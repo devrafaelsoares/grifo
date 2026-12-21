@@ -16,7 +16,8 @@ class Hit:
     organ: str
     title: str
     url: str
-    excerpt: str
+    excerpt: str  # the chunk that matched best
+    body: str  # the whole act, as plain text
 
 
 class ActSearch(Protocol):

@@ -16,3 +16,5 @@ class Settings(BaseSettings):
     embedding_device: str = "auto"  # auto picks cuda when there is a GPU
     embedding_threads: int = 8  # 0 = torch default (all cores); fewer is faster on a shared CPU
     embedding_batch: int = 16
+    gemini_api_key: SecretStr = SecretStr("")
+    judge_model: str = "gemini-3.5-flash-lite"

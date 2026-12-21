@@ -27,7 +27,7 @@ WITH lexical AS (
   SELECT DISTINCT ON (c.act_id) c.act_id, f.score, c.text
   FROM fused f JOIN chunks c ON c.id = f.id ORDER BY c.act_id, f.score DESC
 )
-SELECT b.act_id, b.score, a.day, a.section, a.act_type, a.organ, a.title, a.url, b.text
+SELECT b.act_id, b.score, a.day, a.section, a.act_type, a.organ, a.title, a.url, b.text, a.body
 FROM best b JOIN acts a ON a.id = b.act_id ORDER BY b.score DESC, a.day DESC LIMIT %(limit)s
 """
 

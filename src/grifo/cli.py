@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 import typer
 
+from grifo.adapters.gemini.judge import GeminiError, GeminiJudge
 from grifo.adapters.inlabs.client import InlabsClient, InlabsError
 from grifo.adapters.inlabs.parser import parse_zip
 from grifo.adapters.postgres.acts import PostgresActs
@@ -15,9 +16,11 @@ from grifo.adapters.postgres.search import PostgresSearch
 from grifo.config import Settings
 from grifo.domain.section import Section
 from grifo.ports.act_repository import SaveResult
+from grifo.ports.search import Hit
 from grifo.use_cases.collect_day import collect_day
 from grifo.use_cases.index_pending import index_pending
 from grifo.use_cases.search import search as search_acts
+from grifo.use_cases.search import search_and_judge
 from grifo.use_cases.store_zips import store_zips
 
 BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -123,30 +126,49 @@ def index(
 @app.command()
 def search(
     query: Annotated[str, typer.Argument(help="What to look for, in plain Portuguese")],
-    limit: Annotated[int, typer.Option(help="How many acts to show")] = 10,
+    limit: Annotated[int, typer.Option(help="How many acts to show (with --judge: to judge)")] = 10,
     since: Annotated[
         str | None, typer.Option(help="Only acts from this day on: today, yesterday or YYYY-MM-DD")
     ] = None,
+    judge: Annotated[
+        bool, typer.Option(help="Ask the LLM judge which acts really match, and explain them")
+    ] = False,
 ) -> None:
     """Find acts about QUERY by words (BM25) and by meaning (vectors)."""
     from grifo.adapters.embeddings.local import LocalEmbedder
 
     settings = Settings()
+    if judge and not settings.gemini_api_key.get_secret_value():
+        typer.echo("Set GEMINI_API_KEY in .env to use --judge", err=True)
+        raise typer.Exit(2)
     embedder = LocalEmbedder(
         settings.embedding_model,
         device=settings.embedding_device,
         threads=settings.embedding_threads,
     )
+    first_day = parse_day(since) if since else None
     with connect(settings.database_url) as conn:
-        hits = search_acts(
-            PostgresSearch(conn), embedder, query, limit, parse_day(since) if since else None
-        )
-    for h in hits:
-        excerpt = " ".join(h.excerpt.split())[:240]
-        typer.echo(f"\n{h.day:%d/%m/%Y} {h.section} · {h.act_type} · {h.organ}")
-        typer.echo(f"  {h.title}\n  {excerpt}\n  {h.url}")
-    if not hits:
-        typer.echo("Nothing found.")
+        index = PostgresSearch(conn)
+        if not judge:
+            for hit in search_acts(index, embedder, query, limit, first_day):
+                _show(hit, " ".join(hit.excerpt.split())[:240])
+            return
+        with GeminiJudge(
+            settings.gemini_api_key.get_secret_value(), settings.judge_model
+        ) as gemini:
+            try:
+                judged = search_and_judge(index, embedder, gemini, query, limit, first_day)
+            except GeminiError as exc:
+                typer.echo(f"Gemini: {exc}", err=True)
+                raise typer.Exit(1) from exc
+    for hit, verdict in judged:
+        _show(hit, verdict.summary)
+    typer.echo(f"\n{len(judged)} relevant among the top {limit} candidates.")
+
+
+def _show(hit: Hit, text: str) -> None:
+    typer.echo(f"\n{hit.day:%d/%m/%Y} {hit.section} · {hit.act_type} · {hit.organ}")
+    typer.echo(f"  {hit.title}\n  {text}\n  {hit.url}")
 
 
 def _store(settings: Settings, zips: list[Path], label: str = "acts") -> SaveResult:
