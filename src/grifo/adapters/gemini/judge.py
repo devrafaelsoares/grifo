@@ -59,7 +59,7 @@ class GeminiJudge:
         # shortcut: long acts (big tables) are cut here; judge them by parts if recall suffers.
         max_act_chars: int = 20_000,
     ) -> None:
-        self._model = model
+        self.model_name = model
         self._http = http or httpx.Client(base_url=self.BASE_URL, timeout=60)
         self._http.headers["x-goog-api-key"] = api_key
         self._attempts = attempts
@@ -94,7 +94,7 @@ class GeminiJudge:
         return _verdict(reply)
 
     def _generate(self, body: dict[str, Any]) -> dict[str, Any]:
-        url = f"/v1beta/models/{self._model}:generateContent"
+        url = f"/v1beta/models/{self.model_name}:generateContent"
         for attempt in range(self._attempts):
             try:
                 response = self._http.post(url, json=body)

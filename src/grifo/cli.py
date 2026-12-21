@@ -1,9 +1,12 @@
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from zoneinfo import ZoneInfo
 
+import psycopg
 import typer
 
 from grifo.adapters.gemini.judge import GeminiError, GeminiJudge
@@ -12,6 +15,7 @@ from grifo.adapters.inlabs.parser import parse_zip
 from grifo.adapters.postgres.acts import PostgresActs
 from grifo.adapters.postgres.chunks import PostgresChunks
 from grifo.adapters.postgres.db import connect, migrate
+from grifo.adapters.postgres.interests import PostgresInterests
 from grifo.adapters.postgres.search import PostgresSearch
 from grifo.config import Settings
 from grifo.domain.section import Section
@@ -19,9 +23,13 @@ from grifo.ports.act_repository import SaveResult
 from grifo.ports.search import Hit
 from grifo.use_cases.collect_day import collect_day
 from grifo.use_cases.index_pending import index_pending
+from grifo.use_cases.match_day import match_day
 from grifo.use_cases.search import search as search_acts
 from grifo.use_cases.search import search_and_judge
 from grifo.use_cases.store_zips import store_zips
+
+if TYPE_CHECKING:
+    from grifo.adapters.embeddings.local import LocalEmbedder
 
 BRASILIA = ZoneInfo("America/Sao_Paulo")
 
@@ -135,17 +143,10 @@ def search(
     ] = False,
 ) -> None:
     """Find acts about QUERY by words (BM25) and by meaning (vectors)."""
-    from grifo.adapters.embeddings.local import LocalEmbedder
-
     settings = Settings()
-    if judge and not settings.gemini_api_key.get_secret_value():
-        typer.echo("Set GEMINI_API_KEY in .env to use --judge", err=True)
-        raise typer.Exit(2)
-    embedder = LocalEmbedder(
-        settings.embedding_model,
-        device=settings.embedding_device,
-        threads=settings.embedding_threads,
-    )
+    if judge:
+        _require_gemini(settings)
+    embedder = _query_embedder(settings)
     first_day = parse_day(since) if since else None
     with connect(settings.database_url) as conn:
         index = PostgresSearch(conn)
@@ -153,17 +154,104 @@ def search(
             for hit in search_acts(index, embedder, query, limit, first_day):
                 _show(hit, " ".join(hit.excerpt.split())[:240])
             return
-        with GeminiJudge(
-            settings.gemini_api_key.get_secret_value(), settings.judge_model
-        ) as gemini:
-            try:
-                judged = search_and_judge(index, embedder, gemini, query, limit, first_day)
-            except GeminiError as exc:
-                typer.echo(f"Gemini: {exc}", err=True)
-                raise typer.Exit(1) from exc
+        with _gemini(settings) as gemini:
+            judged = search_and_judge(index, embedder, gemini, query, limit, first_day)
     for hit, verdict in judged:
         _show(hit, verdict.summary)
     typer.echo(f"\n{len(judged)} relevant among the top {limit} candidates.")
+
+
+interest_app = typer.Typer(help="What people want to follow in the DOU", no_args_is_help=True)
+app.add_typer(interest_app, name="interest")
+
+
+@interest_app.command("add")
+def interest_add(
+    description: Annotated[str, typer.Argument(help="The interest, in plain Portuguese")],
+) -> None:
+    """Start following an interest; `grifo match` judges the day's acts for it."""
+    with _database() as conn:
+        interest_id = PostgresInterests(conn).add(description)
+    typer.echo(f"interest {interest_id} added")
+
+
+@interest_app.command("list")
+def interest_list() -> None:
+    """The active interests."""
+    with _database() as conn:
+        for interest in PostgresInterests(conn).active():
+            typer.echo(f"{interest.id:>4}  {interest.description}")
+
+
+@interest_app.command("remove")
+def interest_remove(interest_id: Annotated[int, typer.Argument(help="Id from `list`")]) -> None:
+    """Stop following an interest. Its past judgments are kept."""
+    with _database() as conn:
+        removed = PostgresInterests(conn).deactivate(interest_id)
+    if not removed:
+        typer.echo(f"No active interest {interest_id}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"interest {interest_id} removed")
+
+
+@app.command()
+def match(
+    day: Annotated[str, typer.Option(help="today, yesterday or YYYY-MM-DD")] = "today",
+    limit: Annotated[int, typer.Option(help="Candidates judged per interest")] = 20,
+) -> None:
+    """Judge the day's acts for every active interest and show the relevant ones."""
+    settings = Settings()
+    _require_gemini(settings)
+    target = parse_day(day)
+    embedder = _query_embedder(settings)
+    with _database(settings) as conn, _gemini(settings) as gemini:
+        results = match_day(
+            PostgresInterests(conn), PostgresSearch(conn), embedder, gemini, target, limit
+        )
+    for result in results:
+        typer.echo(
+            f"\n## {result.interest.description}  ({len(result.matches)} relevant, "
+            f"{result.judged_now} judged now)"
+        )
+        for m in result.matches:
+            typer.echo(f"\n{m.day:%d/%m/%Y} {m.section} · {m.act_type} · {m.organ}")
+            typer.echo(f"  {m.title}\n  {m.summary}\n  {m.url}")
+    if not results:
+        typer.echo('No interests yet: grifo interest add "..."')
+
+
+def _require_gemini(settings: Settings) -> None:
+    if not settings.gemini_api_key.get_secret_value():
+        typer.echo("Set GEMINI_API_KEY in .env for the LLM judge", err=True)
+        raise typer.Exit(2)
+
+
+@contextmanager
+def _gemini(settings: Settings) -> Iterator[GeminiJudge]:
+    """The judge; a Gemini failure ends the command with a readable message, not a traceback."""
+    with GeminiJudge(settings.gemini_api_key.get_secret_value(), settings.judge_model) as judge:
+        try:
+            yield judge
+        except GeminiError as exc:
+            typer.echo(f"Gemini: {exc}", err=True)
+            raise typer.Exit(1) from exc
+
+
+@contextmanager
+def _database(settings: Settings | None = None) -> Iterator[psycopg.Connection]:
+    with connect((settings or Settings()).database_url) as conn:
+        migrate(conn)
+        yield conn
+
+
+def _query_embedder(settings: Settings) -> "LocalEmbedder":
+    from grifo.adapters.embeddings.local import LocalEmbedder  # slow import: torch
+
+    return LocalEmbedder(
+        settings.embedding_model,
+        device=settings.embedding_device,
+        threads=settings.embedding_threads,
+    )
 
 
 def _show(hit: Hit, text: str) -> None:

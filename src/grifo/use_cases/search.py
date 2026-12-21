@@ -10,10 +10,16 @@ JUDGE_CONCURRENCY = 8
 
 
 def search(
-    index: ActSearch, embedder: Embedder, query: str, limit: int = 10, since: date | None = None
+    index: ActSearch,
+    embedder: Embedder,
+    query: str,
+    limit: int = 10,
+    since: date | None = None,
+    until: date | None = None,
 ) -> list[Hit]:
-    """Acts about the query, best first."""
-    return index.hybrid(query, embedder.embed_query(query), embedder.model_name, limit, since)
+    """Acts about the query published between since and until (both included), best first."""
+    vector = embedder.embed_query(query)
+    return index.hybrid(query, vector, embedder.model_name, limit, since, until)
 
 
 def search_and_judge(
@@ -26,6 +32,11 @@ def search_and_judge(
 ) -> list[tuple[Hit, Verdict]]:
     """The candidates (up to `limit`) the judge finds relevant to the interest, in search order."""
     hits = search(index, embedder, interest, limit, since)
-    with ThreadPoolExecutor(JUDGE_CONCURRENCY) as pool:
-        verdicts = list(pool.map(lambda hit: judge.judge(interest, hit), hits))
+    verdicts = judge_all(judge, interest, hits)
     return [(hit, verdict) for hit, verdict in zip(hits, verdicts, strict=True) if verdict.relevant]
+
+
+def judge_all(judge: Judge, interest: str, hits: list[Hit]) -> list[Verdict]:
+    """One verdict per hit, in the same order."""
+    with ThreadPoolExecutor(JUDGE_CONCURRENCY) as pool:
+        return list(pool.map(lambda hit: judge.judge(interest, hit), hits))

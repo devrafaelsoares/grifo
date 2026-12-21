@@ -28,4 +28,5 @@ class ActSearch(Protocol):
         model: str,
         limit: int,
         since: date | None = None,
+        until: date | None = None,
     ) -> list[Hit]: ...

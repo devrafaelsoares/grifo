@@ -18,8 +18,8 @@ class FakeEmbedder:
 
 
 class FakeIndex:
-    def hybrid(self, query, vector, model, limit, since=None):
-        self.call = (query, vector, model, limit, since)
+    def hybrid(self, query, vector, model, limit, since=None, until=None):
+        self.call = (query, vector, model, limit, since, until)
         return [HIT]
 
 
@@ -29,7 +29,7 @@ def test_search_embeds_the_query_as_a_query_and_asks_the_index():
     hits = search(index, FakeEmbedder(), "concurso", limit=5, since=date(2026, 12, 1))
 
     assert hits == [HIT]
-    assert index.call == ("concurso", [8, 0.0], "m", 5, date(2026, 12, 1))
+    assert index.call == ("concurso", [8, 0.0], "m", 5, date(2026, 12, 1), None)
 
 
 class FakeJudge:

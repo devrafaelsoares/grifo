@@ -13,12 +13,16 @@ _QUERY = """
 WITH lexical AS (
   SELECT id, row_number() OVER () AS rank FROM (
     SELECT id FROM chunks
-    WHERE (text ||| %(q)s OR context ||| %(q)s) AND (%(since)s::date IS NULL OR day >= %(since)s)
+    WHERE (text ||| %(q)s OR context ||| %(q)s)
+      AND (%(since)s::date IS NULL OR day >= %(since)s)
+      AND (%(until)s::date IS NULL OR day <= %(until)s)
     ORDER BY pdb.score(id) DESC LIMIT %(k)s) t
 ), semantic AS (
   SELECT id, row_number() OVER () AS rank FROM (
     SELECT e.chunk_id AS id FROM chunk_embeddings e JOIN chunks c ON c.id = e.chunk_id
-    WHERE e.model = %(model)s AND (%(since)s::date IS NULL OR c.day >= %(since)s)
+    WHERE e.model = %(model)s
+      AND (%(since)s::date IS NULL OR c.day >= %(since)s)
+      AND (%(until)s::date IS NULL OR c.day <= %(until)s)
     ORDER BY e.embedding::halfvec({dims}) <=> %(v)s::halfvec({dims}) LIMIT %(k)s) t
 ), fused AS (
   SELECT id, sum(1.0 / ({rrf_k} + rank)) AS score
@@ -45,6 +49,7 @@ class PostgresSearch:
         model: str,
         limit: int,
         since: date | None = None,
+        until: date | None = None,
     ) -> list[Hit]:
         """Acts matching the query by words (BM25) or by meaning (vectors), fused by rank."""
         # The vector cast must match the per-model HNSW index expression, embedding::halfvec(N).
@@ -56,6 +61,7 @@ class PostgresSearch:
                 "v": str(list(vector)),
                 "model": model,
                 "since": since,
+                "until": until,
                 "k": max(50, limit * 5),
                 "limit": limit,
             },

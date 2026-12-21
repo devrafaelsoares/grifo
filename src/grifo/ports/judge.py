@@ -14,4 +14,6 @@ class Verdict:
 
 
 class Judge(Protocol):
+    model_name: str
+
     def judge(self, interest: str, hit: Hit) -> Verdict: ...

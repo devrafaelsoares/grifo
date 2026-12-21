@@ -72,3 +72,34 @@ def test_index_chunks_and_embeds_stored_acts(db, monkeypatch, tmp_path):
     ).fetchone()
     assert chunks >= 3
     assert vectors == (chunks, 384)
+
+
+def test_interests_are_added_listed_and_removed(db, monkeypatch, tmp_path):
+    from tests.conftest import TEST_DATABASE_URL
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+    runner = CliRunner()
+
+    added = runner.invoke(app, ["interest", "add", "concursos para professor"])
+    runner.invoke(app, ["interest", "add", "licitações de TI"])
+    removed = runner.invoke(app, ["interest", "remove", "1"])
+    missing = runner.invoke(app, ["interest", "remove", "99"])
+    listed = runner.invoke(app, ["interest", "list"])
+
+    assert added.exit_code == 0, added.output
+    assert "1" in added.output
+    assert removed.exit_code == 0
+    assert missing.exit_code == 1
+    assert "licitações de TI" in listed.output
+    assert "concursos para professor" not in listed.output
+
+
+def test_match_without_gemini_key_explains_what_is_missing(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    result = CliRunner().invoke(app, ["match", "--day", "2026-12-11"])
+
+    assert result.exit_code == 2
+    assert "GEMINI_API_KEY" in result.output

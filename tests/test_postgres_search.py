@@ -71,3 +71,19 @@ def test_since_leaves_out_older_days(db):
     )
 
     assert [h.title for h in hits] == ["PORTARIA Nº 2"]
+
+
+def test_until_leaves_out_later_days(db):
+    later = replace(make_act("2"), day=date(2026, 12, 12))
+    index(
+        db,
+        [
+            (make_act("1"), "concurso público", [1.0, 0.0, 0.0]),
+            (later, "concurso público", [1.0, 0.0, 0.0]),
+        ],
+    )
+
+    day = date(2026, 12, 11)
+    hits = PostgresSearch(db).hybrid("concurso", [1.0, 0.0, 0.0], MODEL, 10, since=day, until=day)
+
+    assert [h.title for h in hits] == ["PORTARIA Nº 1"]
