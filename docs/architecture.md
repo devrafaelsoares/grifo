@@ -32,7 +32,7 @@ flowchart LR
 | `data/zips/` | Cópia local dos ZIPs, um por seção e dia | É a fonte da carga: `grifo load` reconstrói a tabela `acts` a partir dela. |
 | Postgres (ParadeDB) | Atos, trechos, índice BM25 e índices HNSW | `collect` baixa os ZIPs mas não carrega; `load` e `index` falham. Rode `grifo load` depois para recuperar. |
 | Modelo de embeddings | Gera um vetor por trecho e por consulta | Sem rede e sem cache local do modelo, `grifo index` e `grifo search` falham antes de começar. |
-| Gemini API | Julga os candidatos e escreve os resumos | 429 e 5xx têm 4 tentativas. Depois disso, `search --judge` e `match` saem com código 1 e mensagem; os interesses já julgados no `match` ficam gravados, e rodar de novo continua de onde parou. |
+| Gemini API | Julga os candidatos e escreve os resumos | Atingido o teto diário de tokens, nenhuma chamada sai até o dia seguinte. 429 e 5xx têm 4 tentativas. Depois disso, `search --judge` e `match` saem com código 1 e mensagem; os interesses já julgados no `match` ficam gravados, e rodar de novo continua de onde parou. |
 
 `scripts/daily.sh` é a rotina do cron: `collect` de ontem e hoje, `index` e `match` dos dois
 dias, com `flock` para nunca rodar duas vezes ao mesmo tempo e log em `data/daily.log`. Uma
@@ -71,6 +71,14 @@ erDiagram
     acts ||--o{ chunks : "fatiado em"
     chunks ||--o{ chunk_embeddings : "um vetor por modelo"
     interests ||--o{ judgments : "julgado em"
+    llm_calls {
+        bigint id PK
+        timestamptz at
+        text model
+        text purpose "judge"
+        int input_tokens
+        int output_tokens
+    }
     acts ||--o{ judgments : "recebe"
 
     acts {
@@ -136,6 +144,8 @@ erDiagram
 - Apagar um ato apaga seus trechos, vetores e vereditos (`ON DELETE CASCADE`).
 - `judgments` guarda um veredito por par (interesse, ato), relevante ou não. A chave primária é
   o que impede o matcher de pagar o LLM duas vezes pelo mesmo ato.
+- `llm_calls` registra cada chamada ao LLM e é a base do teto diário de tokens
+  (`LLM_DAILY_TOKEN_LIMIT`) e do relatório `grifo usage`.
 - Interesses são desativados, nunca apagados, para os vereditos continuarem como dados de
   avaliação.
 - `schema_migrations` registra quais arquivos de migração já rodaram. Todo comando que usa o

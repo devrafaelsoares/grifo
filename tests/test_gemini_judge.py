@@ -106,3 +106,40 @@ def test_judge_gives_up_after_the_last_attempt():
 def test_judge_rejects_unusable_replies(reply):
     with pytest.raises(GeminiError):
         make_judge(lambda r: reply).judge("x", HIT)
+
+
+class FakeUsage:
+    def __init__(self, spent=0):
+        self.spent, self.calls = spent, []
+
+    def spent_today(self):
+        return self.spent
+
+    def record(self, model, purpose, input_tokens, output_tokens):
+        self.calls.append((model, purpose, input_tokens, output_tokens))
+
+
+def test_judge_records_the_tokens_gemini_reports():
+    reply = gemini_reply({"relevant": False, "reason": "não", "summary": ""})
+    body = reply.json() | {"usageMetadata": {"promptTokenCount": 900, "candidatesTokenCount": 40}}
+    usage = FakeUsage()
+
+    make_judge(
+        lambda r: httpx.Response(200, json=body), usage=usage, daily_token_limit=10_000
+    ).judge("x", HIT)
+
+    assert usage.calls == [("gemini-test", "judge", 900, 40)]
+
+
+def test_judge_stops_before_calling_gemini_once_the_daily_budget_is_spent():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return gemini_reply({"relevant": False, "reason": "não", "summary": ""})
+
+    judge = make_judge(handler, usage=FakeUsage(spent=10_000), daily_token_limit=10_000)
+
+    with pytest.raises(GeminiError, match="budget"):
+        judge.judge("x", HIT)
+    assert calls == []

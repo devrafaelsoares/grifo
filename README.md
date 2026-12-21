@@ -55,6 +55,8 @@ geração distribuída", sem depender de palavras-chave exatas e sem raspar o si
   dentro dos dois índices. Veja [Busca, juiz e interesses](docs/search.md).
 - **Juiz por LLM.** O Gemini lê o ato inteiro, descarta o que só cita o assunto de passagem e
   resume em até 3 frases o que muda para a pessoa. Saída em JSON Schema, temperatura 0.
+- **Teto diário de gasto.** Toda chamada ao LLM fica registrada com os tokens que o Gemini
+  informa; atingido o teto do dia, o juiz para antes de chamar a API.
 - **Interesses com memória.** Cada veredito fica gravado, relevante ou não: rodar de novo não paga
   o LLM duas vezes, e os vereditos viram dados de avaliação.
 - **Coleta tolerante a falhas.** Cada requisição ao INLABS tenta 4 vezes; uma seção com erro não
@@ -162,6 +164,7 @@ busca, o juiz e os interesses, em [Busca, juiz e interesses](docs/search.md).
 | `grifo interest list` | Lista os interesses ativos, com o id | |
 | `grifo interest remove ID` | Desativa um interesse; os vereditos ficam | |
 | `grifo match` | Julga os atos do dia para cada interesse ativo | `--day` (padrão `today`), `--limit` (candidatos por interesse; padrão 20) |
+| `grifo usage` | Chamadas e tokens do LLM por dia, e o teto diário | `--days` (padrão 7) |
 
 As datas seguem o horário de Brasília. Todos os comandos podem rodar de novo sem duplicar dados, e
 `uv run grifo --help` lista as opções.
@@ -207,6 +210,7 @@ Variáveis lidas do `.env` ou do ambiente; o ambiente tem precedência.
 | `EMBEDDING_BATCH` | `16` | Trechos por lote de embedding |
 | `GEMINI_API_KEY` | vazio | Chave da API do Gemini (obrigatória para `search --judge` e `match`) |
 | `JUDGE_MODEL` | `gemini-3.5-flash-lite` | Modelo do juiz |
+| `LLM_DAILY_TOKEN_LIMIT` | `2000000` | Teto de tokens (entrada + saída) do LLM por dia, no horário de Brasília; `0` desliga |
 
 `CONTEXTUALIZER_MODEL` e `TELEGRAM_TOKEN` já aparecem no `.env.example`, mas só serão usadas nas
 fases seguintes.

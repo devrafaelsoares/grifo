@@ -16,6 +16,7 @@ from grifo.adapters.postgres.acts import PostgresActs
 from grifo.adapters.postgres.chunks import PostgresChunks
 from grifo.adapters.postgres.db import connect, migrate
 from grifo.adapters.postgres.interests import PostgresInterests
+from grifo.adapters.postgres.llm_usage import PostgresLlmUsage
 from grifo.adapters.postgres.search import PostgresSearch
 from grifo.config import Settings
 from grifo.domain.section import Section
@@ -148,13 +149,13 @@ def search(
         _require_gemini(settings)
     embedder = _query_embedder(settings)
     first_day = parse_day(since) if since else None
-    with connect(settings.database_url) as conn:
+    with _database(settings) as conn:
         index = PostgresSearch(conn)
         if not judge:
             for hit in search_acts(index, embedder, query, limit, first_day):
                 _show(hit, " ".join(hit.excerpt.split())[:240])
             return
-        with _gemini(settings) as gemini:
+        with _gemini(settings, conn) as gemini:
             judged = search_and_judge(index, embedder, gemini, query, limit, first_day)
     for hit, verdict in judged:
         _show(hit, verdict.summary)
@@ -204,7 +205,7 @@ def match(
     _require_gemini(settings)
     target = parse_day(day)
     embedder = _query_embedder(settings)
-    with _database(settings) as conn, _gemini(settings) as gemini:
+    with _database(settings) as conn, _gemini(settings, conn) as gemini:
         results = match_day(
             PostgresInterests(conn), PostgresSearch(conn), embedder, gemini, target, limit
         )
@@ -220,6 +221,23 @@ def match(
         typer.echo('No interests yet: grifo interest add "..."')
 
 
+@app.command()
+def usage(days: Annotated[int, typer.Option(help="How many days back")] = 7) -> None:
+    """LLM calls and tokens per day (Brasília time), against the daily budget."""
+    settings = Settings()
+    with _database(settings) as conn:
+        rows = PostgresLlmUsage(conn).by_day(days)
+    limit = settings.llm_daily_token_limit
+    typer.echo(f"daily budget: {limit:,} tokens" if limit else "daily budget: none")
+    for day, model, calls, input_tokens, output_tokens in rows:
+        typer.echo(
+            f"{day:%d/%m/%Y}  {model}  {calls} calls  "
+            f"{input_tokens:,} in + {output_tokens:,} out = {input_tokens + output_tokens:,}"
+        )
+    if not rows:
+        typer.echo("No LLM calls in this period.")
+
+
 def _require_gemini(settings: Settings) -> None:
     if not settings.gemini_api_key.get_secret_value():
         typer.echo("Set GEMINI_API_KEY in .env for the LLM judge", err=True)
@@ -227,9 +245,15 @@ def _require_gemini(settings: Settings) -> None:
 
 
 @contextmanager
-def _gemini(settings: Settings) -> Iterator[GeminiJudge]:
-    """The judge; a Gemini failure ends the command with a readable message, not a traceback."""
-    with GeminiJudge(settings.gemini_api_key.get_secret_value(), settings.judge_model) as judge:
+def _gemini(settings: Settings, conn: psycopg.Connection) -> Iterator[GeminiJudge]:
+    """The judge, under the daily token budget; a Gemini failure ends the command with a
+    readable message, not a traceback."""
+    with GeminiJudge(
+        settings.gemini_api_key.get_secret_value(),
+        settings.judge_model,
+        usage=PostgresLlmUsage(conn),
+        daily_token_limit=settings.llm_daily_token_limit,
+    ) as judge:
         try:
             yield judge
         except GeminiError as exc:

@@ -69,6 +69,25 @@ em JSON Schema e temperatura 0. Oito atos são julgados ao mesmo tempo.
 Um erro do juiz interrompe a busca julgada inteira em vez de pular o ato: um alerta nunca perde
 um ato em silêncio.
 
+### Teto diário de gasto
+
+Cada chamada ao Gemini grava em `llm_calls` o modelo, a finalidade e os tokens de entrada e de
+saída que a resposta informa (`usageMetadata`; tokens de raciocínio contam como saída). Antes de
+cada chamada, o juiz soma os tokens do dia, no horário de Brasília, e, se a soma já chegou a
+`LLM_DAILY_TOKEN_LIMIT`, para com o erro "daily LLM token budget reached" sem chamar a API.
+
+O teto é em tokens, não em reais: o Gemini informa tokens com exatidão, e o preço muda por modelo.
+Como oito atos são julgados ao mesmo tempo, o teto pode ser ultrapassado pelas chamadas que já
+estavam em andamento, no máximo oito.
+
+| Medida (21/12/2026) | Valor |
+| --- | --- |
+| Tokens por julgamento | ~765 (cerca de 690 de entrada e 80 de saída) |
+| Três interesses, 20 candidatos cada | ~46 mil tokens por dia |
+| Teto padrão | 2 milhões de tokens por dia |
+
+`grifo usage` mostra as chamadas e os tokens dos últimos dias.
+
 ## Interesses e matcher
 
 Um interesse é a frase da pessoa, guardada como ela escreveu e usada direto como consulta.

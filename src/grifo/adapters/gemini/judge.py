@@ -9,6 +9,7 @@ from typing import Any, Self
 import httpx
 
 from grifo.ports.judge import Verdict
+from grifo.ports.llm_usage import LlmUsage
 from grifo.ports.search import Hit
 
 INSTRUCTIONS = """\
@@ -58,6 +59,8 @@ class GeminiJudge:
         sleep: Callable[[float], None] = time.sleep,
         # shortcut: long acts (big tables) are cut here; judge them by parts if recall suffers.
         max_act_chars: int = 20_000,
+        usage: LlmUsage | None = None,
+        daily_token_limit: int = 0,  # 0: no limit
     ) -> None:
         self.model_name = model
         self._http = http or httpx.Client(base_url=self.BASE_URL, timeout=60)
@@ -65,6 +68,8 @@ class GeminiJudge:
         self._attempts = attempts
         self._sleep = sleep
         self._max_act_chars = max_act_chars
+        self._usage = usage
+        self._daily_token_limit = daily_token_limit
 
     def __enter__(self) -> Self:
         return self
@@ -94,6 +99,27 @@ class GeminiJudge:
         return _verdict(reply)
 
     def _generate(self, body: dict[str, Any]) -> dict[str, Any]:
+        # Checked per call: with concurrent judging it can overshoot by the calls in flight.
+        if self._usage and self._daily_token_limit:
+            spent = self._usage.spent_today()
+            if spent >= self._daily_token_limit:
+                raise GeminiError(
+                    f"daily LLM token budget reached ({spent} of {self._daily_token_limit} tokens);"
+                    " raise LLM_DAILY_TOKEN_LIMIT or wait for tomorrow"
+                )
+        reply = self._post(body)
+        if self._usage:
+            meta = reply.get("usageMetadata", {})
+            self._usage.record(
+                self.model_name,
+                "judge",
+                int(meta.get("promptTokenCount", 0)),
+                # thinking tokens are billed as output
+                int(meta.get("candidatesTokenCount", 0)) + int(meta.get("thoughtsTokenCount", 0)),
+            )
+        return reply
+
+    def _post(self, body: dict[str, Any]) -> dict[str, Any]:
         url = f"/v1beta/models/{self.model_name}:generateContent"
         for attempt in range(self._attempts):
             try:

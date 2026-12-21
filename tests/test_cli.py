@@ -103,3 +103,19 @@ def test_match_without_gemini_key_explains_what_is_missing(monkeypatch, tmp_path
 
     assert result.exit_code == 2
     assert "GEMINI_API_KEY" in result.output
+
+
+def test_usage_reports_tokens_per_day(db, monkeypatch, tmp_path):
+    from grifo.adapters.postgres.llm_usage import PostgresLlmUsage
+    from tests.conftest import TEST_DATABASE_URL
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
+    monkeypatch.setenv("LLM_DAILY_TOKEN_LIMIT", "5000")
+    PostgresLlmUsage(db).record("gemini-x", "judge", 900, 40)
+
+    result = CliRunner().invoke(app, ["usage"])
+
+    assert result.exit_code == 0, result.output
+    assert "daily budget: 5,000 tokens" in result.output
+    assert "gemini-x  1 calls  900 in + 40 out = 940" in result.output
